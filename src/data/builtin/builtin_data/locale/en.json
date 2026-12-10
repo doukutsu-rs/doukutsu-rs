@@ -158,7 +158,8 @@
           "auto": "Auto"
         },
         "discord_rpc": "Discord Rich Presence:",
-        "allow_strafe": "Allow strafe:"
+        "allow_strafe": "Allow strafe:",
+        "hud_shock_off": "Disable damage shock on HUD:"
       },
       "links": "Links...",
       "advanced": "Advanced...",
