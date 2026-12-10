@@ -127,6 +127,7 @@ enum BehaviorMenuEntry {
     #[cfg(feature = "discord-rpc")]
     DiscordRPC,
     Back,
+    HudShockOff,
 }
 
 impl Default for BehaviorMenuEntry {
@@ -688,6 +689,14 @@ impl SettingsMenu {
         );
 
         self.behavior.push_entry(
+            BehaviorMenuEntry::HudShockOff, 
+            MenuEntry::Toggle(
+                state.loc.t("menus.options_menu.behavior_menu.hud_shock_off").to_owned(),
+                state.settings.hud_shock_off,
+            ),
+        );
+
+        self.behavior.push_entry(
             BehaviorMenuEntry::CutsceneSkipMode,
             MenuEntry::Options(
                 state.loc.t("menus.options_menu.behavior_menu.cutscene_skip_method.entry").to_owned(),
@@ -1169,6 +1178,16 @@ impl SettingsMenu {
                         *value = state.settings.allow_strafe;
                     }
                 }
+
+                MenuSelectionResult::Selected(BehaviorMenuEntry::HudShockOff, toggle) => {
+                    if let MenuEntry::Toggle(_, value) = toggle {
+                        state.settings.hud_shock_off = !state.settings.hud_shock_off;
+                        let _ = state.settings.save(ctx);
+
+                        *value = state.settings.hud_shock_off;
+                    }
+                }
+
                 MenuSelectionResult::Selected(BehaviorMenuEntry::CutsceneSkipMode, toggle)
                 | MenuSelectionResult::Right(BehaviorMenuEntry::CutsceneSkipMode, toggle, _) => {
                     if let MenuEntry::Options(_, value, _) = toggle {

@@ -84,6 +84,7 @@ pub struct Settings {
     #[serde(skip)]
     pub noclip: bool,
     pub more_rust: bool,
+    pub hud_shock_off: bool,
     #[serde(default = "default_cutscene_skip_mode")]
     pub cutscene_skip_mode: CutsceneSkipMode,
     #[serde(default = "default_true")]
@@ -536,6 +537,7 @@ impl Default for Settings {
             cutscene_skip_mode: CutsceneSkipMode::Hold,
             discord_rpc: true,
             allow_strafe: true,
+            hud_shock_off: false,
             aspect_ratio: default_aspect_ratio(),
             scaling_mode: default_scaling_mode(),
             inset_mode: default_inset_mode(),
