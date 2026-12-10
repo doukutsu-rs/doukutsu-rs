@@ -225,7 +225,7 @@ impl GameEntity<(&Player, &mut Inventory)> for HUD {
                 batch.add_rect(bar_offset + weap_x + 24.0, 32.0 + top, &Rect::new_size(0, 80, bar_width, 8));
             }
 
-            if (self.xp_bar_counter & 0x02) != 0 {
+            if !state.settings.hud_shock_off && (self.xp_bar_counter & 0x02) != 0 {
                 batch.add_rect(bar_offset + weap_x + 24.0, 32.0 + top, &Rect::new_size(40, 80, 40, 8));
             }
 

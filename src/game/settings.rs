@@ -84,7 +84,6 @@ pub struct Settings {
     #[serde(skip)]
     pub noclip: bool,
     pub more_rust: bool,
-    pub hud_shock_off: bool,
     #[serde(default = "default_cutscene_skip_mode")]
     pub cutscene_skip_mode: CutsceneSkipMode,
     #[serde(default = "default_true")]
@@ -101,6 +100,7 @@ pub struct Settings {
     pub window_geometry: Option<WindowGeometry>,
     #[serde(default = "default_display")]
     pub window_display: WindowDisplay,
+    pub hud_shock_off: bool,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
@@ -117,7 +117,7 @@ fn default_true() -> bool {
 
 #[inline(always)]
 fn current_version() -> u32 {
-    27
+    28
 }
 
 #[inline(always)]
@@ -418,6 +418,11 @@ impl Settings {
             self.window_display = default_display();
         }
 
+        if self.version == 27 {
+            self.version = 28;
+            self.hud_shock_off = false;
+        }
+
         if self.version != initial_version {
             log::info!("Upgraded configuration file from version {} to {}.", initial_version, self.version);
         }
@@ -537,12 +542,12 @@ impl Default for Settings {
             cutscene_skip_mode: CutsceneSkipMode::Hold,
             discord_rpc: true,
             allow_strafe: true,
-            hud_shock_off: false,
             aspect_ratio: default_aspect_ratio(),
             scaling_mode: default_scaling_mode(),
             inset_mode: default_inset_mode(),
             window_geometry: None,
             window_display: default_display(),
+            hud_shock_off: false,
         }
     }
 }

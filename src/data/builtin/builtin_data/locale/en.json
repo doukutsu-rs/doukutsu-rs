@@ -159,7 +159,7 @@
         },
         "discord_rpc": "Discord Rich Presence:",
         "allow_strafe": "Allow strafe:",
-        "hud_shock_off": "Disable damage shock on HUD:"
+        "hud_shock_off": "Disable HUD flickering:"
       },
       "links": "Links...",
       "advanced": "Advanced...",
