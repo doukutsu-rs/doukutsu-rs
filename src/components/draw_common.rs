@@ -9,7 +9,14 @@ pub enum Alignment {
     Right,
 }
 
-pub fn draw_number(x: f32, y: f32, val: usize, align: Alignment, state: &mut SharedGameState, ctx: &mut Context) -> GameResult {
+pub fn draw_number(
+    x: f32,
+    y: f32,
+    val: usize,
+    align: Alignment,
+    state: &mut SharedGameState,
+    ctx: &mut Context,
+) -> GameResult {
     let batch = state.texture_set.get_or_load_batch(ctx, &state.constants, "TextBox")?;
 
     let n = val.to_string();
@@ -24,7 +31,15 @@ pub fn draw_number(x: f32, y: f32, val: usize, align: Alignment, state: &mut Sha
     Ok(())
 }
 
-pub fn draw_number_zeros(x: f32, y: f32, val: usize, align: Alignment, zeros: usize, state: &mut SharedGameState, ctx: &mut Context) -> GameResult {
+pub fn draw_number_zeros(
+    x: f32,
+    y: f32,
+    val: usize,
+    align: Alignment,
+    zeros: usize,
+    state: &mut SharedGameState,
+    ctx: &mut Context,
+) -> GameResult {
     let batch = state.texture_set.get_or_load_batch(ctx, &state.constants, "TextBox")?;
 
     let n = format!("{:01$}", val, zeros);

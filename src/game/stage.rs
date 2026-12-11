@@ -274,16 +274,13 @@ impl StageTableType {
     pub fn is_stackable(&self) -> bool {
         match *self {
             Self::PlusTbl => true,
-            _ => false
+            _ => false,
         }
     }
 }
 
 impl StageData {
-    pub fn find_stage_table(
-        ctx: &Context,
-        roots: &Vec<String>,
-    ) -> Option<(StageTableType, Vec<String>)> {
+    pub fn find_stage_table(ctx: &Context, roots: &Vec<String>) -> Option<(StageTableType, Vec<String>)> {
         let mut paths = Vec::new();
 
         for table in StageTableType::iter() {
@@ -309,11 +306,7 @@ impl StageData {
         None
     }
 
-    pub fn load_stage_table(
-        state: &SharedGameState,
-        ctx: &mut Context,
-    ) -> GameResult<Vec<Self>> {
-
+    pub fn load_stage_table(state: &SharedGameState, ctx: &mut Context) -> GameResult<Vec<Self>> {
         let roots = &state.constants.base_paths;
         let is_switch = state.constants.is_switch;
         let encoding = state.constants.stage_encoding;
@@ -352,14 +345,22 @@ impl StageData {
                                 f.read_exact(&mut name_jap_buf)?;
                                 f.read_exact(&mut name_buf)?;
 
-                                let tileset = from_csplus_stagetbl(&ts_buf[0..zero_index(&ts_buf)], is_switch, encoding);
+                                let tileset =
+                                    from_csplus_stagetbl(&ts_buf[0..zero_index(&ts_buf)], is_switch, encoding);
                                 let map = from_csplus_stagetbl(&map_buf[0..zero_index(&map_buf)], is_switch, encoding);
-                                let background = from_csplus_stagetbl(&back_buf[0..zero_index(&back_buf)], is_switch, encoding);
-                                let npc1 = from_csplus_stagetbl(&npc1_buf[0..zero_index(&npc1_buf)], is_switch, encoding);
-                                let npc2 = from_csplus_stagetbl(&npc2_buf[0..zero_index(&npc2_buf)], is_switch, encoding);
-                                let name = from_csplus_stagetbl(&name_buf[0..zero_index(&name_buf)], is_switch, encoding);
-                                let name_jp =
-                                    from_csplus_stagetbl(&name_jap_buf[0..zero_index(&name_jap_buf)], is_switch, encoding);
+                                let background =
+                                    from_csplus_stagetbl(&back_buf[0..zero_index(&back_buf)], is_switch, encoding);
+                                let npc1 =
+                                    from_csplus_stagetbl(&npc1_buf[0..zero_index(&npc1_buf)], is_switch, encoding);
+                                let npc2 =
+                                    from_csplus_stagetbl(&npc2_buf[0..zero_index(&npc2_buf)], is_switch, encoding);
+                                let name =
+                                    from_csplus_stagetbl(&name_buf[0..zero_index(&name_buf)], is_switch, encoding);
+                                let name_jp = from_csplus_stagetbl(
+                                    &name_jap_buf[0..zero_index(&name_jap_buf)],
+                                    is_switch,
+                                    encoding,
+                                );
 
                                 let stage = StageData {
                                     name: name.clone(),
@@ -382,7 +383,7 @@ impl StageData {
                             } else {
                                 let _ = stages.splice(0..new_stages.len(), new_stages);
                             }
-                        },
+                        }
                         StageTableType::FreewareSection => {
                             log::info!("Loading Cave Story freeware exe dump stage table from {}", &path);
 
@@ -435,7 +436,7 @@ impl StageData {
                                 };
                                 stages.push(stage);
                             }
-                        },
+                        }
                         StageTableType::MoustacheRider => {
                             log::info!("Loading Moustache Rider stage table from {}", &path);
 
@@ -490,7 +491,7 @@ impl StageData {
                                 };
                                 stages.push(stage);
                             }
-                        },
+                        }
                         StageTableType::NXEngineDat => {
                             log::info!("Loading NXEngine stage table from {}", &path);
 

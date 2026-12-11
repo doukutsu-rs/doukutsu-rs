@@ -86,8 +86,17 @@ impl GlutinEventLoop {
                 None => (),
             }
         }
+		
+        // Inside GlutinEventLoop::get_context:
+        let (init_w, init_h) = if ctx.window.size.0 > 0.0 && ctx.window.size.1 > 0.0 {
+            (ctx.window.size.0 as f64, ctx.window.size.1 as f64)
+        } else {
+            (854.0, 480.0) // 2x widescreen native (426x240 * 2)
+        };
 
-        let mut window = WindowBuilder::new();
+        let mut window = WindowBuilder::new()
+            .with_title("doukutsu-rs")
+            .with_inner_size(winit::dpi::LogicalSize::new(init_w, init_h));
 
         #[cfg(target_os = "windows")]
         {
@@ -178,12 +187,12 @@ impl GlutinEventLoop {
 
         match display {
             WindowDisplay::Primary | WindowDisplay::Idx(0) => primary_monitor,
-            WindowDisplay::Idx(monitor_idx) => monitors
-                .find(|(idx, _)| *idx == *monitor_idx as usize)
-                .map(|(_, handle)| handle),
-            WindowDisplay::Name(name) => monitors
-                .find(|(_, handle)| Some(name) == handle.name().as_ref())
-                .map(|(_, h)| h),
+            WindowDisplay::Idx(monitor_idx) => {
+                monitors.find(|(idx, _)| *idx == *monitor_idx as usize).map(|(_, handle)| handle)
+            }
+            WindowDisplay::Name(name) => {
+                monitors.find(|(_, handle)| Some(name) == handle.name().as_ref()).map(|(_, h)| h)
+            }
         }
     }
 
@@ -201,10 +210,7 @@ impl GlutinEventLoop {
         }
 
         let mut monitors = window.available_monitors().enumerate();
-        let monitor_idx = monitors
-            .find(|(_, handle)| monitor_handle == *handle)
-            .map(|(idx, _)| idx)
-            .unwrap_or(0);
+        let monitor_idx = monitors.find(|(_, handle)| monitor_handle == *handle).map(|(idx, _)| idx).unwrap_or(0);
 
         WindowDisplay::Idx(monitor_idx as u16)
     }
@@ -307,6 +313,11 @@ impl BackendEventLoop for GlutinEventLoop {
                 Event::Resumed => {
                     handle_err!(game.on_focus_gained(&mut ctx));
 
+                    let size = window.window().inner_size();
+                    window.resize(size);
+                    ctx.viewport.window_size = (size.width.max(1), size.height.max(1));
+                    handle_err!(game.on_resize(&mut ctx));
+
                     #[cfg(target_os = "android")]
                     if let Some(nwin) = ndk_glue::native_window().as_ref() {
                         handle_err!(game.on_context_lost(&mut ctx));
@@ -330,12 +341,11 @@ impl BackendEventLoop for GlutinEventLoop {
                     if let Some(_renderer) = &ctx.renderer {
                         ctx.viewport.window_size = (size.width.max(1), size.height.max(1));
                         ctx.viewport.refresh_rate_mhz = query_refresh_mhz(window.window());
+                        window.resize(size);
                         handle_err!(game.on_resize(&mut ctx));
                     }
                 }
-                Event::WindowEvent { event: WindowEvent::Moved(_), window_id }
-                    if window_id == window.window().id() =>
-                {
+                Event::WindowEvent { event: WindowEvent::Moved(_), window_id } if window_id == window.window().id() => {
                     // Crossing monitors may change refresh rate.
                     let new_rate = query_refresh_mhz(window.window());
                     if ctx.viewport.refresh_rate_mhz != new_rate {

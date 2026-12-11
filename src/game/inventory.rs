@@ -3,8 +3,8 @@ use std::cmp::Ordering;
 use crate::engine_constants::EngineConstants;
 use crate::game::player::{Player, TargetPlayer};
 use crate::game::shared_game_state::SharedGameState;
-use crate::game::weapon::{Weapon, WeaponLevel, WeaponType};
 use crate::game::weapon::bullet::BulletManager;
+use crate::game::weapon::{Weapon, WeaponLevel, WeaponType};
 
 #[derive(Clone, Copy)]
 /// (id, amount)
@@ -27,12 +27,7 @@ pub enum TakeExperienceResult {
 impl Inventory {
     #[allow(clippy::new_without_default)]
     pub fn new() -> Inventory {
-        Inventory {
-            current_item: 0,
-            current_weapon: 0,
-            items: Vec::with_capacity(16),
-            weapons: Vec::with_capacity(16),
-        }
+        Inventory { current_item: 0, current_weapon: 0, items: Vec::with_capacity(16), weapons: Vec::with_capacity(16) }
     }
 
     pub fn add_item(&mut self, item_id: u16) {
@@ -81,21 +76,24 @@ impl Inventory {
     pub fn has_item_amount(&self, item_id: u16, operator: Ordering, amount: u16) -> bool {
         let result = self.items.iter().any(|item| item.0 == item_id && item.1.cmp(&amount) == operator);
 
-        if (operator == Ordering::Equal && amount == 0 && !result) || (operator == Ordering::Less && !self.has_item(item_id)) {
+        if (operator == Ordering::Equal && amount == 0 && !result)
+            || (operator == Ordering::Less && !self.has_item(item_id))
+        {
             return true;
         }
 
         result
     }
 
-    pub fn add_weapon_data(&mut self, weapon_id: WeaponType, ammo: u16, max_ammo: u16, experience: u16, level: WeaponLevel) {
-        let weapon = Weapon::new(
-            weapon_id,
-            level,
-            experience,
-            ammo,
-            max_ammo,
-        );
+    pub fn add_weapon_data(
+        &mut self,
+        weapon_id: WeaponType,
+        ammo: u16,
+        max_ammo: u16,
+        experience: u16,
+        level: WeaponLevel,
+    ) {
+        let weapon = Weapon::new(weapon_id, level, experience, ammo, max_ammo);
 
         if !self.has_weapon(weapon_id) {
             self.weapons.push(weapon);
@@ -113,13 +111,7 @@ impl Inventory {
             w.ammo += ammo;
             w.max_ammo += ammo;
         } else {
-            self.weapons.push(Weapon::new(
-                weapon_id,
-                WeaponLevel::Level1,
-                0,
-                ammo,
-                ammo,
-            ));
+            self.weapons.push(Weapon::new(weapon_id, WeaponLevel::Level1, 0, ammo, ammo));
         }
     }
 
@@ -266,7 +258,13 @@ impl Inventory {
         self.weapons.iter().any(|weapon| weapon.wtype == wtype)
     }
 
-    pub fn tick_weapons(&mut self, state: &mut SharedGameState, player: &mut Player, player_id: TargetPlayer, bullet_manager: &mut BulletManager) {
+    pub fn tick_weapons(
+        &mut self,
+        state: &mut SharedGameState,
+        player: &mut Player,
+        player_id: TargetPlayer,
+        bullet_manager: &mut BulletManager,
+    ) {
         if let Some(weapon) = self.get_current_weapon_mut() {
             weapon.tick(state, player, player_id, bullet_manager);
         }

@@ -29,19 +29,13 @@ pub struct SymbolsOwned {
 
 impl Symbols<'_> {
     pub fn to_owned(&self) -> SymbolsOwned {
-        SymbolsOwned {
-            symbols: self.symbols.to_vec(),
-            texture: self.texture.to_owned()
-        }
+        SymbolsOwned { symbols: self.symbols.to_vec(), texture: self.texture.to_owned() }
     }
 }
 
 impl SymbolsOwned {
     pub fn as_ref<'a>(&'a self) -> Symbols<'a> {
-        Symbols {
-            symbols: self.symbols.as_slice(),
-            texture: self.texture.as_str()
-        }
+        Symbols { symbols: self.symbols.as_slice(), texture: self.texture.as_str() }
     }
 }
 

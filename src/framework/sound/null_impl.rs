@@ -1,5 +1,5 @@
+use crate::framework::backend::{AudioEvent, BackendAudio};
 use std::any::Any;
-use crate::framework::backend::{BackendAudio, AudioEvent};
 
 pub struct NullAudio;
 

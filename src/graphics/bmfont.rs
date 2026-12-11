@@ -11,15 +11,15 @@ thread_local! {
     static RECTS_BUF: RefCell<Vec<(f32, f32, *const Rect<u16>)>> = const { RefCell::new(Vec::new()) };
 }
 
-use byteorder::{LE, ReadBytesExt};
+use byteorder::{ReadBytesExt, LE};
 
-use crate::common::{FILE_TYPES, Rect};
+use crate::common::{Rect, FILE_TYPES};
 use crate::engine_constants::EngineConstants;
 use crate::framework::context::Context;
 use crate::framework::error::GameError::ResourceLoadError;
 use crate::framework::error::GameResult;
 use crate::framework::filesystem;
-use crate::graphics::font::{EMPTY_SYMBOLS, Font, Symbols, TextBuilderFlag};
+use crate::graphics::font::{Font, Symbols, TextBuilderFlag, EMPTY_SYMBOLS};
 use crate::graphics::texture_set::TextureSet;
 
 #[derive(Debug)]

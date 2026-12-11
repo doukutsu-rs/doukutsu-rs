@@ -23,7 +23,7 @@ impl FilesystemContainer {
     }
 
     pub fn mount_fs(&mut self, context: &mut Context) -> GameResult {
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
         let resource_dir = if let Ok(data_dir) = std::env::var("CAVESTORY_DATA_DIR") {
             PathBuf::from(data_dir)
         } else {
@@ -63,18 +63,18 @@ impl FilesystemContainer {
             resource_dir
         };
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
         log::info!("Resource directory: {:?}", resource_dir);
 
         log::info!("Initializing engine...");
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
         {
             mount_vfs(context, Box::new(PhysicalFS::new(&resource_dir, true)));
             self.game_path = resource_dir.clone();
         }
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
         let project_dirs = match directories::ProjectDirs::from("", "", "doukutsu-rs") {
             Some(dirs) => dirs,
             None => {
@@ -86,7 +86,9 @@ impl FilesystemContainer {
         };
         #[cfg(target_os = "android")]
         {
-            let mut data_path = std::path::PathBuf::from(sdl2::filesystem::pref_path(crate::common::ORG_NAME, crate::common::APP_NAME).unwrap());
+            let mut data_path = std::path::PathBuf::from(
+                sdl2::filesystem::pref_path(crate::common::ORG_NAME, crate::common::APP_NAME).unwrap(),
+            );
             let mut user_path = data_path.clone();
 
             data_path.push("data");
@@ -102,6 +104,14 @@ impl FilesystemContainer {
 
             self.user_path = user_path.clone();
             self.game_path = data_path.clone();
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            log::info!("Mounting WebAssembly MemoryFS...");
+            mount_vfs(context, crate::framework::vfs::web_data_vfs());
+            mount_user_vfs(context, crate::framework::vfs::web_user_vfs());
+            self.user_path = PathBuf::from("/user");
+            self.game_path = PathBuf::from("/data");
         }
         #[cfg(target_os = "horizon")]
         {
@@ -124,7 +134,7 @@ impl FilesystemContainer {
             self.game_path = data_path.clone();
         }
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
         {
             let mut user_dir = resource_dir.clone();
             user_dir.pop();
@@ -204,17 +214,28 @@ impl FilesystemContainer {
             let vm_env = vm.attach_current_thread()?;
 
             let class = vm_env.new_global_ref(JObject::from_raw(ndk_context::android_context().context().cast()))?;
-            let method = vm_env.call_method(class.as_obj(), "openDir", "(Ljava/lang/String;)V", &[
-                JValue::from(vm_env.new_string(path.to_str().unwrap()).unwrap())
-            ])?;
+            let method = vm_env.call_method(
+                class.as_obj(),
+                "openDir",
+                "(Ljava/lang/String;)V",
+                &[JValue::from(vm_env.new_string(path.to_str().unwrap()).unwrap())],
+            )?;
 
             return Ok(());
         }
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
-        open::that(path).map_err(|e| {
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_arch = "wasm32")))]
+        {
+            open::that(path).map_err(|e| {
+                use crate::framework::error::GameError;
+                GameError::FilesystemError(format!("Failed to open directory: {}", e))
+            })
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
             use crate::framework::error::GameError;
-            GameError::FilesystemError(format!("Failed to open directory: {}", e))
-        })
+            Err(GameError::FilesystemError(String::from("Opening directories is not supported on this platform.")))
+        }
     }
 }

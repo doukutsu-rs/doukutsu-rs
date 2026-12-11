@@ -19,9 +19,8 @@ impl BorrowedNPC<'_> {
         match self.action_num {
             0 | 1 => {
                 if self.action_num == 0 {
-                    let npc = self.unborrow_then(|token| {
-                        npc_list.iter().find(|npc| npc.borrow(token).event_num == 1000)
-                    });
+                    let npc =
+                        self.unborrow_then(|token| npc_list.iter().find(|npc| npc.borrow(token).event_num == 1000));
 
                     if let Some(npc) = npc {
                         let npc = npc.borrow_unmanaged();
@@ -83,7 +82,7 @@ impl BorrowedNPC<'_> {
     pub(crate) fn tick_n067_misery_floating(
         &mut self,
         state: &mut SharedGameState,
-        NPCContext {  npc_list, flash, .. }: NPCContext,
+        NPCContext { npc_list, flash, .. }: NPCContext,
     ) -> GameResult {
         match self.action_num {
             0 | 1 => {
@@ -240,7 +239,7 @@ impl BorrowedNPC<'_> {
     pub(crate) fn tick_n082_misery_standing(
         &mut self,
         state: &mut SharedGameState,
-        NPCContext {  npc_list, flash, .. }: NPCContext,
+        NPCContext { npc_list, flash, .. }: NPCContext,
     ) -> GameResult {
         match self.action_num {
             0 | 1 => {
@@ -915,7 +914,11 @@ impl BorrowedNPC<'_> {
         Ok(())
     }
 
-    pub(crate) fn tick_n283_misery_possessed(&mut self, state: &mut SharedGameState, NPCContext { players, npc_list, stage, boss, .. }: NPCContext) -> GameResult {
+    pub(crate) fn tick_n283_misery_possessed(
+        &mut self,
+        state: &mut SharedGameState,
+        NPCContext { players, npc_list, stage, boss, .. }: NPCContext,
+    ) -> GameResult {
         if self.action_num < 100 && (!boss.parts[0].cond.alive() || self.life < 400) {
             self.action_num = 100;
         }
@@ -1143,7 +1146,11 @@ impl BorrowedNPC<'_> {
         Ok(())
     }
 
-    pub(crate) fn tick_n289_critter_orange(&mut self, state: &mut SharedGameState, NPCContext { players, stage, .. }: NPCContext) -> GameResult {
+    pub(crate) fn tick_n289_critter_orange(
+        &mut self,
+        state: &mut SharedGameState,
+        NPCContext { players, stage, .. }: NPCContext,
+    ) -> GameResult {
         match self.action_num {
             0 | 1 => {
                 if self.action_num == 0 {
@@ -1220,7 +1227,11 @@ impl BorrowedNPC<'_> {
         Ok(())
     }
 
-    pub(crate) fn tick_n290_bat_misery(&mut self, state: &mut SharedGameState, NPCContext { players, stage, .. }: NPCContext) -> GameResult {
+    pub(crate) fn tick_n290_bat_misery(
+        &mut self,
+        state: &mut SharedGameState,
+        NPCContext { players, stage, .. }: NPCContext,
+    ) -> GameResult {
         match self.action_num {
             0 | 1 => {
                 if self.action_num == 0 {

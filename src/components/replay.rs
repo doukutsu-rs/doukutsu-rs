@@ -1,6 +1,6 @@
 use std::io::{Cursor, Read};
 
-use byteorder::{LE, ReadBytesExt, WriteBytesExt};
+use byteorder::{ReadBytesExt, WriteBytesExt, LE};
 
 use crate::entity::GameEntity;
 use crate::framework::context::Context;
@@ -9,10 +9,10 @@ use crate::framework::filesystem;
 use crate::framework::keyboard::ScanCode;
 use crate::framework::vfs::OpenOptions;
 use crate::game::frame::Frame;
-use crate::game::shared_game_state::{ReplayKind, ReplayState, SharedGameState};
-use crate::input::replay_player_controller::{KeyState, ReplayController};
 use crate::game::player::Player;
+use crate::game::shared_game_state::{ReplayKind, ReplayState, SharedGameState};
 use crate::graphics::font::Font;
+use crate::input::replay_player_controller::{KeyState, ReplayController};
 
 #[derive(Clone)]
 pub struct Replay {
@@ -172,14 +172,10 @@ impl GameEntity<(&mut Context, &mut Player)> for Replay {
         match state.replay_state {
             ReplayState::None => {}
             ReplayState::Playback(_) => {
-                state.font.builder()
-                    .position(x, y)
-                    .draw("PLAY", ctx, &state.constants, &mut state.texture_set)?;
+                state.font.builder().position(x, y).draw("PLAY", ctx, &state.constants, &mut state.texture_set)?;
             }
             ReplayState::Recording => {
-                state.font.builder()
-                    .position(x, y)
-                    .draw("REC", ctx, &state.constants, &mut state.texture_set)?;
+                state.font.builder().position(x, y).draw("REC", ctx, &state.constants, &mut state.texture_set)?;
             }
         }
 

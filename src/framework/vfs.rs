@@ -692,3 +692,286 @@ mod tests {
 
     // BUGGO: TODO: Make sure all functions are tested for OverlayFS and ZipFS!!
 }
+
+#[cfg(target_arch = "wasm32")]
+mod web_mem_fs {
+    use super::*;
+    use std::collections::HashMap;
+    use std::io::{Cursor, SeekFrom};
+    use std::sync::{Arc, OnceLock, RwLock};
+
+    #[derive(Debug, Clone)]
+    struct MemMetadata(u64);
+    impl VMetadata for MemMetadata {
+        fn is_dir(&self) -> bool {
+            false
+        }
+        fn is_file(&self) -> bool {
+            true
+        }
+        fn len(&self) -> u64 {
+            self.0
+        }
+    }
+
+    #[derive(Debug, Clone)]
+    struct DirMetadata;
+    impl VMetadata for DirMetadata {
+        fn is_dir(&self) -> bool {
+            true
+        }
+        fn is_file(&self) -> bool {
+            false
+        }
+        fn len(&self) -> u64 {
+            0
+        }
+    }
+
+    #[derive(Debug)]
+    struct MemFile {
+        key: String,
+        cursor: Cursor<Vec<u8>>,
+        write: bool,
+        files: Arc<RwLock<HashMap<String, Vec<u8>>>>,
+        persist_prefix: Option<String>,
+    }
+
+    impl Read for MemFile {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.cursor.read(buf)
+        }
+    }
+
+    impl Write for MemFile {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            if !self.write {
+                return Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Read-only file"));
+            }
+            self.cursor.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            if self.write {
+                let data = self.cursor.get_ref().clone();
+                if let Ok(mut map) = self.files.write() {
+                    map.insert(self.key.clone(), data.clone());
+                }
+                if let Some(ref prefix) = self.persist_prefix {
+                    save_to_local_storage(prefix, &self.key, &data);
+                }
+            }
+            Ok(())
+        }
+    }
+
+    impl Seek for MemFile {
+        fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
+            self.cursor.seek(pos)
+        }
+    }
+
+    impl Drop for MemFile {
+        fn drop(&mut self) {
+            let _ = self.flush();
+        }
+    }
+
+    fn normalize(path: &Path) -> String {
+        let s = path.to_string_lossy().replace('\\', "/");
+        let trimmed = s.trim_start_matches('/');
+        format!("/{}", trimmed)
+    }
+
+    fn save_to_local_storage(prefix: &str, key: &str, data: &[u8]) {
+        if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+            let encoded: String = data.iter().map(|b| format!("{:02x}", b)).collect();
+            let _ = storage.set_item(&format!("{}{}", prefix, key), &encoded);
+        }
+    }
+
+    fn hydrate_from_local_storage(prefix: &str, map: &mut HashMap<String, Vec<u8>>) {
+        if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+            let len = storage.length().unwrap_or(0);
+            for i in 0..len {
+                if let Ok(Some(full_key)) = storage.key(i) {
+                    if let Some(rel_key) = full_key.strip_prefix(prefix) {
+                        if let Ok(Some(hex)) = storage.get_item(&full_key) {
+                            let bytes: Vec<u8> = (0..hex.len())
+                                .step_by(2)
+                                .filter_map(|j| u8::from_str_radix(&hex[j..j + 2], 16).ok())
+                                .collect();
+                            map.insert(rel_key.to_string(), bytes);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[derive(Debug, Clone)]
+    pub struct MemoryFS {
+        files: Arc<RwLock<HashMap<String, Vec<u8>>>>,
+        readonly: bool,
+        persist_prefix: Option<String>,
+    }
+
+    impl MemoryFS {
+        pub fn new(readonly: bool, persist_prefix: Option<&str>) -> Self {
+            let mut map = HashMap::new();
+            if let Some(prefix) = persist_prefix {
+                hydrate_from_local_storage(prefix, &mut map);
+            }
+            Self { files: Arc::new(RwLock::new(map)), readonly, persist_prefix: persist_prefix.map(str::to_string) }
+        }
+
+        pub fn insert(&self, path: &str, data: Vec<u8>) {
+            let key = normalize(Path::new(path));
+            if let Ok(mut map) = self.files.write() {
+                map.insert(key, data);
+            }
+        }
+
+        fn find_key(&self, path: &Path) -> Option<String> {
+            let target = normalize(path);
+            let target_lower = target.to_ascii_lowercase();
+            let map = self.files.read().ok()?;
+            if map.contains_key(&target) {
+                return Some(target);
+            }
+            map.keys().find(|k| k.to_ascii_lowercase() == target_lower).cloned()
+        }
+    }
+
+    impl VFS for MemoryFS {
+        fn open_options(&self, path: &Path, opts: OpenOptions) -> GameResult<Box<dyn VFile>> {
+            let is_write = opts.write || opts.create || opts.append || opts.truncate;
+            if self.readonly && is_write {
+                return Err(GameError::FilesystemError(format!("Read-only MemoryFS: {:?}", path)));
+            }
+            let key = self.find_key(path).unwrap_or_else(|| normalize(path));
+            let mut buf = {
+                let map = self.files.read().map_err(|_| GameError::FilesystemError("Lock poisoned".into()))?;
+                map.get(&key).cloned()
+            };
+
+            if buf.is_none() && !opts.create {
+                return Err(GameError::ResourceNotFound(key, vec![]));
+            }
+
+            let mut data = if opts.truncate { Vec::new() } else { buf.take().unwrap_or_default() };
+            let pos = if opts.append { data.len() as u64 } else { 0 };
+            if is_write {
+                if let Ok(mut map) = self.files.write() {
+                    map.insert(key.clone(), data.clone());
+                }
+            }
+            let mut cursor = Cursor::new(data);
+            cursor.set_position(pos);
+            Ok(Box::new(MemFile {
+                key,
+                cursor,
+                write: is_write,
+                files: self.files.clone(),
+                persist_prefix: self.persist_prefix.clone(),
+            }))
+        }
+
+        fn mkdir(&self, _path: &Path) -> GameResult {
+            if self.readonly {
+                return Err(GameError::FilesystemError("Read-only MemoryFS".into()));
+            }
+            Ok(())
+        }
+
+        fn rm(&self, path: &Path) -> GameResult {
+            if self.readonly {
+                return Err(GameError::FilesystemError("Read-only MemoryFS".into()));
+            }
+            if let Some(key) = self.find_key(path) {
+                if let Ok(mut map) = self.files.write() {
+                    map.remove(&key);
+                }
+                if let Some(ref prefix) = self.persist_prefix {
+                    if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+                        let _ = storage.remove_item(&format!("{}{}", prefix, key));
+                    }
+                }
+            }
+            Ok(())
+        }
+
+        fn rmrf(&self, path: &Path) -> GameResult {
+            self.rm(path)
+        }
+
+        fn exists(&self, path: &Path) -> bool {
+            if self.find_key(path).is_some() {
+                return true;
+            }
+            let prefix = format!("{}/", normalize(path).trim_end_matches('/')).to_ascii_lowercase();
+            self.files.read().map(|m| m.keys().any(|k| k.to_ascii_lowercase().starts_with(&prefix))).unwrap_or(false)
+        }
+
+        fn metadata(&self, path: &Path) -> GameResult<Box<dyn VMetadata>> {
+            if let Some(key) = self.find_key(path) {
+                let len = self.files.read().ok().and_then(|m| m.get(&key).map(|v| v.len() as u64)).unwrap_or(0);
+                return Ok(Box::new(MemMetadata(len)));
+            }
+            if self.exists(path) {
+                return Ok(Box::new(DirMetadata));
+            }
+            Err(GameError::ResourceNotFound(normalize(path), vec![]))
+        }
+
+        fn read_dir(&self, path: &Path) -> GameResult<Box<dyn Iterator<Item = GameResult<PathBuf>>>> {
+            let dir_norm = normalize(path);
+            let prefix = if dir_norm == "/" { "/".to_string() } else { format!("{}/", dir_norm.trim_end_matches('/')) };
+            let prefix_lower = prefix.to_ascii_lowercase();
+            let mut entries = std::collections::BTreeSet::new();
+            if let Ok(map) = self.files.read() {
+                for key in map.keys() {
+                    if key.to_ascii_lowercase().starts_with(&prefix_lower) {
+                        let rest = &key[prefix.len()..];
+                        if let Some(child) = rest.split('/').next() {
+                            if !child.is_empty() {
+                                entries.insert(PathBuf::from(path).join(child));
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(Box::new(entries.into_iter().map(Ok)))
+        }
+
+        fn to_path_buf(&self) -> Option<PathBuf> {
+            Some(PathBuf::from(if self.readonly { "/data" } else { "/user" }))
+        }
+    }
+
+    static DATA_FS: OnceLock<MemoryFS> = OnceLock::new();
+    static USER_FS: OnceLock<MemoryFS> = OnceLock::new();
+
+    pub fn data_fs() -> &'static MemoryFS {
+        DATA_FS.get_or_init(|| MemoryFS::new(true, None))
+    }
+
+    pub fn user_fs() -> &'static MemoryFS {
+        USER_FS.get_or_init(|| MemoryFS::new(false, Some("doukutsu_user:")))
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn web_data_vfs() -> Box<dyn VFS> {
+    Box::new(web_mem_fs::data_fs().clone())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn web_user_vfs() -> Box<dyn VFS> {
+    Box::new(web_mem_fs::user_fs().clone())
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn web_insert_data_file(path: &str, data: Vec<u8>) {
+    web_mem_fs::data_fs().insert(path, data);
+}

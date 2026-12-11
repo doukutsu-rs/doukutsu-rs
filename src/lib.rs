@@ -1,3 +1,6 @@
+#[cfg(target_arch = "wasm32")]
+extern crate imgui_stub as imgui;
+
 //#![cfg_attr(target_os = "horizon", feature(restricted_std))]
 
 #[macro_use]

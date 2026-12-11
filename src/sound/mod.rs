@@ -3,7 +3,7 @@ use std::io::{BufRead, BufReader, Lines};
 use std::str::FromStr;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
-use std::time::Instant;
+use web_time::Instant;
 
 use num_traits::clamp;
 
@@ -14,14 +14,14 @@ use crate::framework::error::{GameError, GameResult};
 use crate::framework::filesystem;
 use crate::framework::filesystem::File;
 use crate::game::settings::Settings;
-pub use organya::pixtone;
-pub use organya::InterpolationMode;
-use organya::org_playback::{OrgPlaybackEngine, SavedOrganyaPlaybackState};
-use organya::organya::Song;
-use organya::pixtone::{PixToneParameters, PixTonePlayback};
-use organya::wave_bank::SoundBank;
 #[cfg(feature = "ogg-playback")]
 use crate::sound::ogg_playback::{OggPlaybackEngine, SavedOggPlaybackState};
+use organya::org_playback::{OrgPlaybackEngine, SavedOrganyaPlaybackState};
+use organya::organya::Song;
+pub use organya::pixtone;
+use organya::pixtone::{PixToneParameters, PixTonePlayback};
+use organya::wave_bank::SoundBank;
+pub use organya::InterpolationMode;
 
 mod mixer;
 #[cfg(feature = "ogg-playback")]
@@ -109,8 +109,11 @@ impl SoundManager {
             });
         }
 
-        let bnk = organya::wave_bank::SoundBank::load_from(filesystem::open(ctx, "/builtin/organya-wavetable-doukutsu.bin")?)?;
-        
+        let bnk = organya::wave_bank::SoundBank::load_from(filesystem::open(
+            ctx,
+            "/builtin/organya-wavetable-doukutsu.bin",
+        )?)?;
+
         let mut sound_manager = SoundManager {
             soundbank: Some(bnk.clone()),
             tx,
@@ -134,7 +137,7 @@ impl SoundManager {
             let channels = audio.channels();
             let bnk = self.soundbank.clone().unwrap();
             let mut mixer = crate::sound::mixer::DoukutsuMixer::new(rx, bnk, sample_rate as f32, channels);
-            
+
             audio.set_callback(Box::new(move |data| {
                 mixer.mix(data);
             }));
@@ -148,7 +151,7 @@ impl SoundManager {
         let (tx, rx): (Sender<PlaybackMessage>, Receiver<PlaybackMessage>) = mpsc::channel();
         self.tx = tx;
         self.rx = Some(rx);
-        
+
         if let Some(audio) = &mut ctx.audio {
             self.attach_audio(audio);
         }

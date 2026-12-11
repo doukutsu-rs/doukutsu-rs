@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use std::any::Any;
 use std::cell::RefMut;
 use std::pin::Pin;
 use std::rc::Rc;
 
-use imgui::DrawData;
+#[cfg(feature = "imgui")]
 use serde::{Deserialize, Serialize};
 
 use super::clipboard::ClipboardContext;
@@ -234,9 +235,7 @@ pub fn pick_renderer<S>(
         }
     }
 
-    Err(crate::framework::error::GameError::RenderError(
-        "Failed to create any renderer".to_owned(),
-    ))
+    Err(crate::framework::error::GameError::RenderError("Failed to create any renderer".to_owned()))
 }
 
 pub trait BackendRenderer {
@@ -245,7 +244,7 @@ pub trait BackendRenderer {
     fn clear(&mut self, color: Color);
 
     /// Blit the canvas to the default framebuffer and leave the default FBO
-    /// bound for post-canvas overlays (e.g. imgui). 
+    /// bound for post-canvas overlays (e.g. imgui).
     /// Does not swap buffers or finalize the frame.
     fn present(&mut self) -> GameResult;
 
@@ -260,11 +259,7 @@ pub trait BackendRenderer {
     /// projection matching `display_size`. `viewport_rect` is in physical
     /// window pixels; `None` = full window. Called by `UI::draw` before the
     /// overlay renderer issues its draw calls.
-    fn prepare_overlay_pass(
-        &mut self,
-        _display_size: (f32, f32),
-        _viewport_rect: Option<Rect<u32>>,
-    ) -> GameResult {
+    fn prepare_overlay_pass(&mut self, _display_size: (f32, f32), _viewport_rect: Option<Rect<u32>>) -> GameResult {
         Ok(())
     }
 
@@ -390,8 +385,12 @@ pub trait BackendAudio: Any {
     fn sample_rate(&self) -> u32;
     fn channels(&self) -> u16;
     fn set_paused(&mut self, paused: bool);
-    fn pause(&mut self) { self.set_paused(true); }
-    fn resume(&mut self) { self.set_paused(false); }
+    fn pause(&mut self) {
+        self.set_paused(true);
+    }
+    fn resume(&mut self) {
+        self.set_paused(false);
+    }
     fn update(&mut self) -> Vec<AudioEvent>;
     fn set_callback(&mut self, callback: Box<dyn FnMut(&mut [f32]) + Send>);
     fn as_any(&self) -> &dyn Any;
@@ -439,11 +438,7 @@ pub struct WindowParams {
 
 impl Default for WindowParams {
     fn default() -> Self {
-        Self {
-            size_hint: (640, 480),
-            mode: WindowMode::Windowed,
-            display: WindowDisplay::Primary,
-        }
+        Self { size_hint: (640, 480), mode: WindowMode::Windowed, display: WindowDisplay::Primary }
     }
 }
 
@@ -470,12 +465,21 @@ pub fn init_backend(headless: bool, window_params: WindowParams) -> GameResult<B
         return super::backend_glutin::GlutinBackend::new(window_params);
     }
 
+    #[cfg(feature = "backend-web")]
+    {
+        return super::backend_web::WebBackend::new(window_params);
+    }
+
     #[cfg(feature = "backend-sdl")]
     {
         return super::backend_sdl2::SDL2Backend::new(window_params);
     }
 
+    #[cfg(feature = "backend-web")]
+    {
+        return super::backend_web::WebBackend::new(window_params);
+    }
+
     log::warn!("No backend compiled in, using null backend instead.");
     super::backend_null::NullBackend::new()
 }
-

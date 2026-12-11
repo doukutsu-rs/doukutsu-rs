@@ -22,8 +22,8 @@ use sdl2::video::{FullscreenType, GLProfile, Window, WindowContext, WindowPos};
 use sdl2::{controller, keyboard, pixels, EventPump, GameControllerSubsystem, Sdl, VideoSubsystem};
 
 use super::backend::{
-    Backend, BackendAudio, BackendCallbacks, BackendEventLoop, BackendGamepad, BackendRenderer,
-    DeviceFormFactor, WindowDisplay, WindowParams,
+    Backend, BackendAudio, BackendCallbacks, BackendEventLoop, BackendGamepad, BackendRenderer, DeviceFormFactor,
+    WindowDisplay, WindowParams,
 };
 use super::clipboard::{ClipboardBackend, ClipboardContext};
 use super::context::Context;
@@ -218,10 +218,7 @@ impl SDL2EventLoop {
                 // so we temporary disable the fullscreen mode of the window to change its position.
                 let fullscreen_state = window.fullscreen_state();
                 window.set_fullscreen(FullscreenType::Off);
-                window.set_position(
-                    WindowPos::Positioned(window_bounds.x()),
-                    WindowPos::Positioned(window_bounds.y()),
-                );
+                window.set_position(WindowPos::Positioned(window_bounds.x()), WindowPos::Positioned(window_bounds.y()));
                 // If we dont't restore the fullscreen state, it will be restored later in the `handle_event` function,
                 // however, in that case, the window would remain in an incorrect state for a longer period of time,
                 // which is pretty bad UX
@@ -236,12 +233,11 @@ impl SDL2EventLoop {
 
         // Translate the legacy env var into an explicit picker preference so
         // the existing user-facing knob keeps working.
-        let preferred_renderer = ctx.preferred_renderer.clone().or_else(|| {
-            match std::env::var("CAVESTORY_NO_OPENGL") {
+        let preferred_renderer =
+            ctx.preferred_renderer.clone().or_else(|| match std::env::var("CAVESTORY_NO_OPENGL") {
                 Ok(ref v) if v == "1" => Some("sdl2".to_owned()),
                 _ => None,
-            }
-        });
+            });
 
         let event_loop = SDL2EventLoop {
             event_pump,
@@ -409,8 +405,7 @@ impl SDL2EventLoop {
 
                     let display = if display_idx > 0 {
                         let idx = display_idx.try_into().unwrap();
-                        refs
-                            .borrow()
+                        refs.borrow()
                             .video
                             .display_name(display_idx)
                             .map(WindowDisplay::Name)
@@ -615,8 +610,7 @@ impl crate::framework::render::opengl_impl::GLPlatformFunctions for SDL2GLPlatfo
         use sdl2_sys::{SDL_GLattr, SDL_GLprofile};
 
         let mut attributes = 0;
-        let ok =
-            unsafe { sdl2_sys::SDL_GL_GetAttribute(SDL_GLattr::SDL_GL_CONTEXT_PROFILE_MASK, &mut attributes) };
+        let ok = unsafe { sdl2_sys::SDL_GL_GetAttribute(SDL_GLattr::SDL_GL_CONTEXT_PROFILE_MASK, &mut attributes) };
 
         if ok == 0 {
             if ((attributes as u32) & (SDL_GLprofile::SDL_GL_CONTEXT_PROFILE_ES as u32)) != 0 {

@@ -6,8 +6,8 @@ use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::framework::graphics;
 use crate::game::frame::Frame;
-use crate::game::shared_game_state::SharedGameState;
 use crate::game::scripting::tsc::text_script::TextScriptExecutionState;
+use crate::game::shared_game_state::SharedGameState;
 
 pub struct FallingIsland {}
 

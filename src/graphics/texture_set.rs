@@ -5,7 +5,7 @@ use image::RgbaImage;
 use itertools::Itertools;
 
 use crate::common;
-use crate::common::{FILE_TYPES, Rect};
+use crate::common::{Rect, FILE_TYPES};
 use crate::engine_constants::EngineConstants;
 use crate::framework::backend::BackendTexture;
 use crate::framework::context::Context;
@@ -140,7 +140,8 @@ impl SpriteBatch for DummyBatch {
         _flip_y: bool,
         _color: (u8, u8, u8, u8),
         _rect: &Rect<u16>,
-    ) {}
+    ) {
+    }
 
     fn add_rect_scaled(&mut self, _x: f32, _y: f32, _scale_x: f32, _scale_y: f32, _rect: &Rect<u16>) {}
 
@@ -152,7 +153,8 @@ impl SpriteBatch for DummyBatch {
         _scale_x: f32,
         _scale_y: f32,
         _rect: &Rect<u16>,
-    ) {}
+    ) {
+    }
 
     fn draw(&mut self, _ctx: &mut Context) -> GameResult {
         Ok(())
@@ -510,8 +512,7 @@ impl TextureSet {
             // If a provided texture is "hi-res only", the provided path may not be the texture name, but its full path.
             // Since the path "/" may not awlays been present in the path list, we need to check whether `path` var is a full path to the texture
             // (whether `path` exists as a file relative to the game data dir).
-            let mut reader = filesystem::open_find(ctx, roots, path)
-                .or(filesystem::open(ctx, format!("/{path}")))?;
+            let mut reader = filesystem::open_find(ctx, roots, path).or(filesystem::open(ctx, format!("/{path}")))?;
             reader.read_exact(&mut buf)?;
             reader.seek(SeekFrom::Start(0))?;
 
@@ -566,8 +567,7 @@ impl TextureSet {
     ) -> GameResult<Box<dyn SpriteBatch>> {
         let ignore_ogph = constants.ignore_ogph_textures.contains(&(name.to_lowercase()));
 
-        let path =
-            Self::find_texture(ctx, &constants.base_paths, name, ignore_ogph)
+        let path = Self::find_texture(ctx, &constants.base_paths, name, ignore_ogph)
             .ok_or_else(|| GameError::ResourceLoadError(format!("Texture \"{}\" is missing.", name)))?;
 
         let glow_path = Self::find_texture(ctx, &constants.base_paths, &[name, ".glow"].join(""), ignore_ogph);
@@ -590,7 +590,10 @@ impl TextureSet {
                     <= f32::EPSILON
                 {
                     orig_dimensions.0 as f32 / size.0 as f32
-                } else if constants.is_cs_plus && constants.base_paths.iter().any(|p| p.contains("/ogph")) && !ignore_ogph {
+                } else if constants.is_cs_plus
+                    && constants.base_paths.iter().any(|p| p.contains("/ogph"))
+                    && !ignore_ogph
+                {
                     1.0
                 } else if constants.is_cs_plus {
                     0.5

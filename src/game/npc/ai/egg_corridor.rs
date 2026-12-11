@@ -4,7 +4,7 @@ use crate::common::{Direction, Rect, CDEG_RAD};
 use crate::framework::error::GameResult;
 use crate::game::caret::CaretType;
 use crate::game::npc::{NPCContext, NPC};
-use crate::game::player::{TargetPlayer};
+use crate::game::player::TargetPlayer;
 use crate::game::shared_game_state::SharedGameState;
 use crate::util::rng::RNG;
 

@@ -36,6 +36,7 @@ People who have made valuable contributions to the codebase:
 - **[M0REKZ](https://github.com/M0REKZ)**
 - **[vrmiguel](https://github.com/vrmiguel)**
 - **[tulilirockz](https://github.com/tulilirockz)**
+- **[KingNullboy](https://github.com/KingNullboy)**
 
 ## Artwork & Design
 

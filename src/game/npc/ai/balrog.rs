@@ -618,7 +618,11 @@ impl BorrowedNPC<'_> {
         Ok(())
     }
 
-    pub(crate) fn tick_n033_balrog_bouncing_projectile(&mut self, state: &mut SharedGameState, _: NPCContext) -> GameResult {
+    pub(crate) fn tick_n033_balrog_bouncing_projectile(
+        &mut self,
+        state: &mut SharedGameState,
+        _: NPCContext,
+    ) -> GameResult {
         if self.flags.hit_left_wall() || self.flags.hit_right_wall() {
             self.cond.set_alive(false);
             state.create_caret(self.x, self.y, CaretType::ProjectileDissipation, Direction::Left);

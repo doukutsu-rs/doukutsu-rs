@@ -444,7 +444,7 @@ impl Settings {
                 combined_player_controller.add(keyboard_controller);
 
                 Box::new(combined_player_controller)
-            },
+            }
             ControllerType::Gamepad(index) => {
                 let mut gamepad_controller = Box::new(GamepadController::new(index, TargetPlayer::Player1));
                 gamepad_controller.set_rumble_enabled(self.player1_rumble);

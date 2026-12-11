@@ -221,7 +221,8 @@ impl OggPlaybackEngine {
                             let s1 = (*data.get_unchecked(upos * cc + c as usize) as f32) / 32768.0;
                             let s2 = (*data.get_unchecked(clamp((upos + 1) * cc + c as usize, c as usize, max)) as f32)
                                 / 32768.0;
-                            let s3 = (*data.get_unchecked(clamp((upos + 2) * cc + c as usize, c as usize, max)) as f32) / 32768.0;
+                            let s3 = (*data.get_unchecked(clamp((upos + 2) * cc + c as usize, c as usize, max)) as f32)
+                                / 32768.0;
                             let s4 =
                                 (*data.get_unchecked(clamp(upos.saturating_sub(1) * cc + c as usize, c as usize, max))
                                     as f32)

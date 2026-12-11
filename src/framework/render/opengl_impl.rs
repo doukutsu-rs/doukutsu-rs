@@ -122,7 +122,7 @@ fn check_shader_compile_status(shader: glow::Shader, gl: &glow::Context) -> GLRe
 
         if !is_success {
             let data = gl.get_shader_info_log(shader);
-            return Err(format!("Failed to compile shader {}: {}", shader.0, data));
+            return Err(format!("Failed to compile shader {:?}: {}", shader, data));
         }
     }
 
@@ -138,7 +138,7 @@ fn check_program_link_status(program: glow::Program, gl: &glow::Context) -> GLRe
     unsafe {
         if !gl.get_program_link_status(program) {
             let log = gl.get_program_info_log(program);
-            return Err(format!("Failed to link program {}: {}", program.0, log));
+            return Err(format!("Failed to link program {:?}: {}", program, log));
         }
     }
     Ok(())
@@ -398,8 +398,8 @@ impl RenderData {
         let preamble = if gles2_mode { PREAMBLE_GLES } else { PREAMBLE_GL };
         let defines: &[&str] = if gles2_mode { &["GLES"] } else { &[] };
         let build = |src: &str| -> GLResult<String> {
-            let body = crate::framework::util::c_preprocessor::preprocess(src, defines)
-                .map_err(|e| format!("{}", e))?;
+            let body =
+                crate::framework::util::c_preprocessor::preprocess(src, defines).map_err(|e| format!("{}", e))?;
             Ok(format!("{}{}", preamble, body))
         };
         let vshdr_basic = build(VERTEX_BASIC)?;
@@ -415,7 +415,10 @@ impl RenderData {
             let gl = context.ctx_ref();
 
             // iOS has "unusual" framebuffer setup, where we can't rely on 0 as the system provided render target.
+            #[cfg(not(target_arch = "wasm32"))]
             let render_fbo = gl.get_parameter_framebuffer(glow::FRAMEBUFFER_BINDING);
+            #[cfg(target_arch = "wasm32")]
+            let render_fbo: Option<glow::Framebuffer> = None;
 
             let vshdr_basic = RenderShaderObject::new(&context, ShaderStage::Vertex, vshdr_basic)?;
             let fshdr_tex = RenderShaderObject::new(&context, ShaderStage::Fragment, fshdr_tex)?;
@@ -546,6 +549,24 @@ impl OpenGLRenderer {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    pub fn new_webgl2(
+        platform: Box<dyn GLPlatformFunctions>,
+        webgl2: web_sys::WebGl2RenderingContext,
+    ) -> OpenGLRenderer {
+        let gl = OnceCell::new();
+        let context = glow::Context::from_webgl2_context(webgl2);
+        let _ = gl.set(GlContextHolder::new(Rc::new(context)));
+        OpenGLRenderer {
+            platform: RefCell::new(platform),
+            gl,
+            render_data: RefCell::new(None),
+            def_matrix: [[0.0; 4]; 4],
+            curr_matrix: [[0.0; 4]; 4],
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     fn get_context_holder(&self) -> &GlContextHolder {
         self.gl.get_or_init(|| {
             let gl_context = {
@@ -553,7 +574,7 @@ impl OpenGLRenderer {
                 let mut context = unsafe { glow::Context::from_loader_function(|ptr| platform.get_proc_address(ptr)) };
                 {
                     let glow::Version { major, minor, is_embedded, vendor_info, .. } = context.version();
-                    let emb = if *is_embedded { " ES" } else { "" };
+                    let emb = if is_embedded { " ES" } else { "" };
                     log::info!("OpenGL{emb} version {major}.{minor} ({vendor_info})");
                 }
                 OpenGLRenderer::enable_debug_output(&mut context);
@@ -561,6 +582,11 @@ impl OpenGLRenderer {
             };
             GlContextHolder::new(gl_context)
         })
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn get_context_holder(&self) -> &GlContextHolder {
+        self.gl.get().expect("WebGL2 context must be initialized via OpenGLRenderer::new_webgl2")
     }
 
     #[inline]
@@ -663,11 +689,7 @@ impl BackendRenderer for OpenGLRenderer {
         Ok(())
     }
 
-    fn prepare_overlay_pass(
-        &mut self,
-        display_size: (f32, f32),
-        viewport_rect: Option<Rect<u32>>,
-    ) -> GameResult {
+    fn prepare_overlay_pass(&mut self, display_size: (f32, f32), viewport_rect: Option<Rect<u32>>) -> GameResult {
         let gl = self.get_context();
 
         unsafe {
@@ -700,12 +722,8 @@ impl BackendRenderer for OpenGLRenderer {
             // Y-flipped orthographic: (0,0) is top-left.
             let w = display_size.0.max(1.0);
             let h = display_size.1.max(1.0);
-            let matrix = [
-                [2.0 / w, 0.0, 0.0, 0.0],
-                [0.0, -2.0 / h, 0.0, 0.0],
-                [0.0, 0.0, -1.0, 0.0],
-                [-1.0, 1.0, 0.0, 1.0],
-            ];
+            let matrix =
+                [[2.0 / w, 0.0, 0.0, 0.0], [0.0, -2.0 / h, 0.0, 0.0], [0.0, 0.0, -1.0, 0.0], [-1.0, 1.0, 0.0, 1.0]];
 
             let render_data = self.get_render_data()?;
             gl.use_program(render_data.tex_shader.program_id);
@@ -728,7 +746,7 @@ impl BackendRenderer for OpenGLRenderer {
     fn set_output_viewport(&mut self, window_size: (u32, u32), viewport: Rect<u32>) -> GameResult {
         let mut render_data = self.get_render_data()?;
         render_data.output_window_size = window_size;
-        
+
         // OpenGL coordinate system is Y-up
         let width = viewport.right.saturating_sub(viewport.left) as i32;
         let height = viewport.bottom.saturating_sub(viewport.top) as i32;
@@ -827,8 +845,20 @@ impl BackendRenderer for OpenGLRenderer {
     fn create_texture_mutable(&mut self, width: u16, height: u16) -> GameResult<Box<dyn BackendTexture>> {
         let gl = self.get_context();
         unsafe {
+            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(not(target_arch = "wasm32"))]
             let current_texture_id = gl.get_parameter_texture(glow::TEXTURE_BINDING_2D);
+            #[cfg(target_arch = "wasm32")]
+            let current_texture_id: Option<glow::Texture> = None;
+            #[cfg(target_arch = "wasm32")]
+            let current_texture_id: Option<glow::Texture> = None;
+            #[cfg(target_arch = "wasm32")]
+            let current_texture_id: Option<glow::Texture> = None;
+            #[cfg(not(target_arch = "wasm32"))]
             let current_framebuffer_id = gl.get_parameter_framebuffer(glow::FRAMEBUFFER_BINDING);
+            #[cfg(target_arch = "wasm32")]
+            let current_framebuffer_id: Option<glow::Framebuffer> = None;
 
             let texture_id = TextureRAAI::new(&gl).into_game_result()?;
             let framebuffer_id = FramebufferRAAI::new(&gl).into_game_result()?;
@@ -885,7 +915,10 @@ impl BackendRenderer for OpenGLRenderer {
     fn create_texture(&mut self, width: u16, height: u16, data: &[u8]) -> GameResult<Box<dyn BackendTexture>> {
         let gl = self.get_context();
         unsafe {
+            #[cfg(not(target_arch = "wasm32"))]
             let current_texture_id = gl.get_parameter_texture(glow::TEXTURE_BINDING_2D);
+            #[cfg(target_arch = "wasm32")]
+            let current_texture_id: Option<glow::Texture> = None;
 
             let texture_id = TextureRAAI::new(&gl).into_game_result()?;
             let texture_id = texture_id.take();

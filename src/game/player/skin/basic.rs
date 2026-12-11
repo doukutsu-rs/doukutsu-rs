@@ -153,14 +153,14 @@ impl PlayerSkin for BasicPlayerSkin {
 
         let y_offset = if direction == Direction::Left { 0 } else { self.metadata.frame_size_height }
             + match self.appearance {
-            PlayerAppearanceState::Default => self.get_y_offset_by(0),
-            PlayerAppearanceState::MimigaMask => {
-                self.get_y_offset_by(self.metadata.frame_size_height.saturating_mul(2))
-            }
-            PlayerAppearanceState::Custom(i) => {
-                self.get_y_offset_by((i as u16).saturating_mul(self.metadata.frame_size_height))
-            }
-        };
+                PlayerAppearanceState::Default => self.get_y_offset_by(0),
+                PlayerAppearanceState::MimigaMask => {
+                    self.get_y_offset_by(self.metadata.frame_size_height.saturating_mul(2))
+                }
+                PlayerAppearanceState::Custom(i) => {
+                    self.get_y_offset_by((i as u16).saturating_mul(self.metadata.frame_size_height))
+                }
+            };
 
         Rect::new_size(
             frame_id.saturating_mul(self.metadata.frame_size_width),
@@ -188,7 +188,6 @@ impl PlayerSkin for BasicPlayerSkin {
             //self.tick = curr_tick; // this should happen instead, but there's a problem with ticking on 4 that results in an instant 1st frame animation.
             // this dirty hack should fix that.
             self.tick = if tick % 5 == 4 { u16::MAX } else { tick };
-
         }
     }
 

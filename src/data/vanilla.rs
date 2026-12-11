@@ -5,7 +5,7 @@ use std::{
     path::PathBuf,
 };
 
-use byteorder::{LE, WriteBytesExt};
+use byteorder::{WriteBytesExt, LE};
 
 use crate::data::exe_parser::ExeParser;
 use crate::framework::{
@@ -36,11 +36,15 @@ impl RangeExt for Range<u32> {
 
 impl VanillaExtractor {
     pub fn from(ctx: &mut Context, exe_name: String, data_base_dir: String) -> Option<Self> {
+        #[cfg(target_arch = "wasm32")]
+        return None;
+
         #[cfg(not(any(target_os = "android", target_os = "horizon")))]
         let mut vanilla_exe_path = env::current_dir().unwrap();
 
         #[cfg(target_os = "android")]
-        let mut vanilla_exe_path = PathBuf::from(sdl2::filesystem::pref_path(crate::common::ORG_NAME, crate::common::APP_NAME).unwrap());
+        let mut vanilla_exe_path =
+            PathBuf::from(sdl2::filesystem::pref_path(crate::common::ORG_NAME, crate::common::APP_NAME).unwrap());
 
         #[cfg(target_os = "horizon")]
         let mut vanilla_exe_path = PathBuf::from("sdmc:/switch/doukutsu-rs/");
@@ -199,21 +203,16 @@ impl VanillaExtractor {
 
         let pattern = [
             // add     esp, 8
-            0x83u8, 0xc4, 0x08,
-            // mov     eax, [ebp+arg_0]
-            0x8b, 0x45, 0x08,
-            // imul    eax, 0C8h
-            0x69, 0xc0, 0xc8, 0x00, 0x00, 0x00,
-            // add     eax, offset gTMT
+            0x83u8, 0xc4, 0x08, // mov     eax, [ebp+arg_0]
+            0x8b, 0x45, 0x08, // imul    eax, 0C8h
+            0x69, 0xc0, 0xc8, 0x00, 0x00, 0x00, // add     eax, offset gTMT
             0x05, // 0x??, 0x??, 0x??, 0x??
         ];
 
         let text = parser.section_headers.by_name(".text")?;
         let text_range = text.file_range().to_usize();
         let text_range_start = text_range.start;
-        let offset = self.exe_buffer[text_range]
-            .windows(pattern.len())
-            .position(|window| window == pattern)?;
+        let offset = self.exe_buffer[text_range].windows(pattern.len()).position(|window| window == pattern)?;
         let offset = text_range_start + offset;
         let offset = u32::from_le_bytes([
             self.exe_buffer[offset + 13],
@@ -226,7 +225,7 @@ impl VanillaExtractor {
         let section = parser.section_headers.by_rva(offset - parser.image_base)?;
         let offset_inside_range = offset.checked_sub(section.VirtualAddress + parser.image_base)?;
         let range = section.file_range();
-        
+
         let data_start = range.start + offset_inside_range;
         let data_end = data_start + VANILLA_STAGE_TABLE_SIZE;
         Some(data_start..data_end)

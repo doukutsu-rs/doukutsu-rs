@@ -1,10 +1,10 @@
 use std::cell::RefCell;
 
 use crate::common::{Color, Rect};
-use crate::framework::render::sprite_batch::{SpriteBatch as FrameworkSpriteBatch, SpriteBatchCommand};
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::framework::graphics;
+use crate::framework::render::sprite_batch::{SpriteBatch as FrameworkSpriteBatch, SpriteBatchCommand};
 use crate::game::player::Player;
 use crate::game::scripting::tsc::text_script::TextScriptExecutionState;
 use crate::game::shared_game_state::SharedGameState;

@@ -1,4 +1,4 @@
-use crate::common::{CDEG_RAD, Condition, Direction, Rect};
+use crate::common::{Condition, Direction, Rect, CDEG_RAD};
 use crate::engine_constants::EngineConstants;
 use crate::util::rng::RNG;
 

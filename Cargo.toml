@@ -10,7 +10,7 @@ edition = "2021"
 rust-version = "1.87"
 
 [lib]
-crate-type = ["lib"]
+crate-type = ["lib", "cdylib"]
 
 [[bin]]
 name = "doukutsu-rs"
@@ -45,7 +45,7 @@ category = "Game"
 minimum_system_version = "10.15"
 
 [features]
-default = ["default-base", "backend-sdl", "render-opengl", "exe", "webbrowser", "discord-rpc"]
+default = ["default-base", "backend-sdl", "render-opengl", "exe", "webbrowser", "discord-rpc", "imgui"]
 default-base = ["ogg-playback"]
 ogg-playback = ["lewton"]
 backend-sdl = ["sdl2", "sdl2-sys"]
@@ -57,8 +57,18 @@ netplay = ["serde_cbor"]
 editor = []
 exe = []
 android = []
+backend-web = [
+    "winit-web",
+    "render-opengl",
+    "wasm-bindgen",
+    "wasm-bindgen-futures",
+    "web-sys",
+    "js-sys",
+    "console_error_panic_hook",
+]
 
 [dependencies]
+web-time = "1"
 #glutin = { path = "./3rdparty/glutin/glutin", optional = true }
 #winit = { path = "./3rdparty/winit", optional = true, default-features = false, features = ["x11"] }
 #sdl2 = { path = "./3rdparty/rust-sdl2", optional = true, features = ["unsafe_textures", "bundled", "static-link"] }
@@ -69,7 +79,7 @@ organya = { path = "crates/organya", features = ["serde"] }
 byteorder = "1.4"
 clap = { version = "4.5.40", default-features = false, features = ["std", "help", "usage", "error-context", "cargo", "derive"] }
 case_insensitive_hashmap = "1.0.0"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 cpal = { git = "https://github.com/doukutsu-rs/cpal", rev = "fe7a16f1f6610b803617a47e027c0305af3a3983" }
 directories = "3"
 discord-rich-presence = { version = "1", optional = true }
@@ -78,7 +88,6 @@ encoding_rs = "0.8.33"
 fern = "0.6.2"
 glutin = { git = "https://github.com/doukutsu-rs/glutin.git", rev = "2dd95f042e6e090d36f577cbea125560dd99bd27", optional = true, default-features = false, features = ["x11"] }
 glow = { version = "0.16" }
-imgui = { git = "https://github.com/imgui-rs/imgui-rs.git", rev = "5d771a83b82c5cc3dd58cca3f969d900369262e6" }
 image = { version = "0.24", default-features = false, features = ["png", "bmp"] }
 itertools = "0.10"
 lazy_static = "1.4"
@@ -99,8 +108,10 @@ webbrowser = { version = "0.8.6", optional = true }
 winit = { git = "https://github.com/doukutsu-rs/winit.git", rev = "878f206d19af01b0977277929eee5e32667453c0", optional = true, default-features = false, features = ["x11"] }
 xmltree = "0.10"
 
-[target.'cfg(not(target_os = "horizon"))'.dependencies]
+[target.'cfg(not(any(target_os = "horizon", target_arch = "wasm32")))'.dependencies]
+imgui = { git = "https://github.com/imgui-rs/imgui-rs.git", rev = "5d771a83b82c5cc3dd58cca3f969d900369262e6", optional = true }
 open = "3.2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 winapi = { version = "0.3", features = ["winuser"] }
@@ -130,3 +141,26 @@ deko3d = { git = "https://github.com/doukutsu-rs/deko3d-rs", branch = "master" }
 
 [target.'cfg(any(target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))'.build-dependencies]
 pkg-config = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+imgui-stub = { path = "crates/imgui-stub" }
+chrono = { version = "0.4", default-features = false, features = ["wasmbind", "clock", "std"] }
+wasm-bindgen = { version = "0.2", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+js-sys = { version = "0.3", optional = true }
+console_error_panic_hook = { version = "0.1", optional = true }
+winit-web = { package = "winit", version = "0.30", optional = true }
+web-sys = { version = "0.3", optional = true, features = [
+    "Window",
+    "Document",
+    "Element",
+    "HtmlCanvasElement",
+    "WebGl2RenderingContext",
+    "Storage",
+    "Navigator",
+    "StorageManager",
+    "FileSystemDirectoryHandle",
+    "FileSystemFileHandle",
+    "FileSystemWritableFileStream",
+    "File",
+] }

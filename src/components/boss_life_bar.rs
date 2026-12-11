@@ -3,9 +3,9 @@ use crate::entity::GameEntity;
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::game::frame::Frame;
-use crate::game::shared_game_state::SharedGameState;
 use crate::game::npc::boss::BossNPC;
 use crate::game::npc::list::{NPCAccessToken, NPCList};
+use crate::game::shared_game_state::SharedGameState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -133,12 +133,16 @@ impl BossLifeBar {
 }
 
 impl GameEntity<(&NPCList, &NPCAccessToken, &BossNPC)> for BossLifeBar {
-    fn tick(&mut self, _state: &mut SharedGameState, (npc_list, npc_token, boss): (&NPCList, &NPCAccessToken, &BossNPC)) -> GameResult<()> {
+    fn tick(
+        &mut self,
+        _state: &mut SharedGameState,
+        (npc_list, npc_token, boss): (&NPCList, &NPCAccessToken, &BossNPC),
+    ) -> GameResult<()> {
         match self.target {
             BossLifeTarget::NPC(npc_id) => {
                 if let Some(npc) = npc_list.get_npc(npc_id as usize) {
                     let npc = npc.borrow(npc_token);
-                    
+
                     self.life = npc.life;
                 }
             }

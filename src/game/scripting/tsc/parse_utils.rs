@@ -3,7 +3,7 @@ use std::iter::Peekable;
 use crate::framework::error::GameError::ParseError;
 use crate::framework::error::GameResult;
 
-pub fn expect_char<I: Iterator<Item=u8>>(expect: u8, iter: &mut I) -> GameResult {
+pub fn expect_char<I: Iterator<Item = u8>>(expect: u8, iter: &mut I) -> GameResult {
     let res = iter.next();
 
     match res {
@@ -13,7 +13,7 @@ pub fn expect_char<I: Iterator<Item=u8>>(expect: u8, iter: &mut I) -> GameResult
     }
 }
 
-pub fn skip_until<I: Iterator<Item=u8>>(expect: u8, iter: &mut Peekable<I>) -> GameResult {
+pub fn skip_until<I: Iterator<Item = u8>>(expect: u8, iter: &mut Peekable<I>) -> GameResult {
     while let Some(&chr) = iter.peek() {
         if chr == expect {
             return Ok(());
@@ -27,7 +27,7 @@ pub fn skip_until<I: Iterator<Item=u8>>(expect: u8, iter: &mut Peekable<I>) -> G
 
 /// Reads a 4 digit TSC formatted number from iterator.
 /// Intentionally does no '0'..'9' range checking, since it was often exploited by modders.
-pub fn read_number<I: Iterator<Item=u8>>(iter: &mut Peekable<I>) -> GameResult<i32> {
+pub fn read_number<I: Iterator<Item = u8>>(iter: &mut Peekable<I>) -> GameResult<i32> {
     Some(0)
         .and_then(|result| iter.next().map(|v| result + 1000 * v.wrapping_sub(b'0') as i32))
         .and_then(|result| iter.next().map(|v| result + 100 * v.wrapping_sub(b'0') as i32))

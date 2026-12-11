@@ -2,7 +2,8 @@ use std::backtrace::Backtrace;
 use std::cell::RefCell;
 use std::panic::PanicHookInfo;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use clap::clap_derive::Parser;
 
@@ -454,6 +455,25 @@ fn get_logs_dir() -> GameResult<PathBuf> {
 }
 
 fn init_logger(options: &LaunchOptions) -> GameResult {
+    #[cfg(target_arch = "wasm32")]
+    {
+        console_error_panic_hook::set_once();
+        fern::Dispatch::new()
+            .format(|out, message, record| {
+                out.finish(format_args!("[{}] {}: {}", record.level(), record.target(), message))
+            })
+            .level(options.log_level)
+            .chain(fern::Output::call(|record| {
+                let msg = format!("{}", record.args());
+                match record.level() {
+                    log::Level::Error => web_sys::console::error_1(&msg.into()),
+                    log::Level::Warn => web_sys::console::warn_1(&msg.into()),
+                    _ => web_sys::console::log_1(&msg.into()),
+                }
+            }))
+            .apply()?;
+        return Ok(());
+    }
     let logs_dir = get_logs_dir()?;
     let _ = std::fs::create_dir_all(&logs_dir);
 
@@ -484,7 +504,10 @@ fn init_logger(options: &LaunchOptions) -> GameResult {
 fn panic_hook(info: &PanicHookInfo<'_>) {
     let backtrace = Backtrace::force_capture();
     // TODO: replace with `info.payload_as_str` when our MSVR will be >=1.91
-    let msg = info.payload().downcast_ref::<&str>().copied()
+    let msg = info
+        .payload()
+        .downcast_ref::<&str>()
+        .copied()
         .or(info.payload().downcast_ref::<String>().map(String::as_str))
         .unwrap_or("(no message)");
     let location = info.location();

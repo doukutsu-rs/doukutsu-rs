@@ -54,11 +54,7 @@ impl<'a> ExeParser<'a> {
                 let section_headers = pe.section_headers();
                 let image_base = pe.nt_headers().OptionalHeader.ImageBase;
 
-                Ok(Self { 
-                    image_base,
-                    resources: resources.unwrap(), 
-                    section_headers: Box::new(section_headers) 
-                })
+                Ok(Self { image_base, resources: resources.unwrap(), section_headers: Box::new(section_headers) })
             }
             Err(_) => Err(ParseError("Failed to parse PE file".to_string())),
         };

@@ -125,10 +125,7 @@ impl Viewport {
         let r = self.viewport_rect;
         let rw = (r.right.saturating_sub(r.left)).max(1) as f32;
         let rh = (r.bottom.saturating_sub(r.top)).max(1) as f32;
-        (
-            (px - r.left as f32) * self.logical_size.0 / rw,
-            (py - r.top as f32) * self.logical_size.1 / rh,
-        )
+        ((px - r.left as f32) * self.logical_size.0 / rw, (py - r.top as f32) * self.logical_size.1 / rh)
     }
 
     pub fn window_to_overlay(&self, px: f32, py: f32) -> (f32, f32) {
@@ -161,10 +158,7 @@ impl Viewport {
         }
     }
 
-    fn compute_usable_area(
-        &self,
-        (win_w, win_h): (u32, u32),
-    ) -> ((u32, u32), (u32, u32), (f32, f32, f32, f32)) {
+    fn compute_usable_area(&self, (win_w, win_h): (u32, u32)) -> ((u32, u32), (u32, u32), (f32, f32, f32, f32)) {
         match self.inset_mode {
             InsetMode::FillScreen => ((0, 0), (win_w, win_h), self.raw_insets),
             InsetMode::FitSafeArea => {
@@ -202,11 +196,7 @@ impl Viewport {
     fn compute_layout(&self, (vp_w, vp_h): (u32, u32), pixel_scale: u32) -> Layout {
         let step = self.base_height_step.max(1);
         match self.aspect {
-            ResolvedAspect::Stretch => Layout {
-                canvas: (vp_w, vp_h),
-                final_vp: (vp_w, vp_h),
-                display_scale: 1.0,
-            },
+            ResolvedAspect::Stretch => Layout { canvas: (vp_w, vp_h), final_vp: (vp_w, vp_h), display_scale: 1.0 },
 
             // Height locked to canonical 240p; width follows the window so world-space
             // sprites stay at their intended size. Scaled mode stretches by vp_h/canvas_h
@@ -235,11 +225,9 @@ impl Viewport {
                 let canvas_h = step * pixel_scale;
                 let canvas_w = ((canvas_h as u64 * w as u64) / h.max(1) as u64).max(1) as u32;
                 match self.scaling_mode {
-                    ScalingMode::Integer => Layout {
-                        canvas: (canvas_w, canvas_h),
-                        final_vp: (canvas_w, canvas_h),
-                        display_scale: 1.0,
-                    },
+                    ScalingMode::Integer => {
+                        Layout { canvas: (canvas_w, canvas_h), final_vp: (canvas_w, canvas_h), display_scale: 1.0 }
+                    }
                     ScalingMode::Scaled => {
                         let ds = vp_h as f32 / canvas_h as f32;
                         let final_w = (canvas_w as f32 * ds).round() as u32;

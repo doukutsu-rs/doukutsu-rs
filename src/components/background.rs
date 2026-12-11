@@ -92,9 +92,8 @@ impl Background {
                 if curr_offset_x < prev_offset_x {
                     curr_offset_x += bg_period;
                 }
-                let interp_x = (prev_offset_x * (1.0 - state.frame_time as f32)
-                    + curr_offset_x * state.frame_time as f32)
-                    * 3.0;
+                let interp_x =
+                    (prev_offset_x * (1.0 - state.frame_time as f32) + curr_offset_x * state.frame_time as f32) * 3.0;
 
                 let count_x = state.canvas_size.0 as i32 / bg_width + 6;
                 let count_y = state.canvas_size.1 as i32 / bg_height + 1;

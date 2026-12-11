@@ -407,13 +407,16 @@ impl ControlsMenu {
 
         self.select_controller.push_entry(
             SelectControllerMenuEntry::Keyboard,
-            MenuEntry::Active(state.loc.t(
-                if state.settings.touch_controls {
-                    "menus.controls_menu.controller.touch_controls_or_keyboard"
-                } else {
-                    "menus.controls_menu.controller.keyboard"
-                }
-            ).to_owned()),
+            MenuEntry::Active(
+                state
+                    .loc
+                    .t(if state.settings.touch_controls {
+                        "menus.controls_menu.controller.touch_controls_or_keyboard"
+                    } else {
+                        "menus.controls_menu.controller.keyboard"
+                    })
+                    .to_owned(),
+            ),
         );
 
         let gamepads = gamepad::get_gamepads(ctx);
@@ -490,13 +493,16 @@ impl ControlsMenu {
                 );
                 self.confirm_rebind.push_entry(
                     1,
-                    MenuEntry::Disabled(state.loc.t(
-                        if state.settings.touch_controls {
-                            "menus.controls_menu.rebind_confirm_menu.cancel_touch"
-                        } else {
-                            "menus.controls_menu.rebind_confirm_menu.cancel"
-                        }
-                    ).to_owned()),
+                    MenuEntry::Disabled(
+                        state
+                            .loc
+                            .t(if state.settings.touch_controls {
+                                "menus.controls_menu.rebind_confirm_menu.cancel_touch"
+                            } else {
+                                "menus.controls_menu.rebind_confirm_menu.cancel"
+                            })
+                            .to_owned(),
+                    ),
                 );
             }
             None => {}

@@ -56,7 +56,11 @@ impl ModList {
         Self::load_for_root(ctx, &constants.string_table, &constants.active_root.path)
     }
 
-    pub fn load_for_root(ctx: &mut Context, string_table: &HashMap<String, String>, root: &String) -> GameResult<ModList> {
+    pub fn load_for_root(
+        ctx: &mut Context,
+        string_table: &HashMap<String, String>,
+        root: &String,
+    ) -> GameResult<ModList> {
         let mut mods = Vec::new();
 
         if let Ok(file) = filesystem::open(ctx, format!("{root}mods.txt")) {
@@ -73,10 +77,7 @@ impl ModList {
                 let mut id = String::new();
                 let mut requirement = Requirement::Unlocked;
                 let mut priority = 1000u32;
-                let mut path = root
-                    .strip_suffix('/')
-                    .and_then(|s| Some(s.to_string()))
-                    .unwrap_or(root.clone());
+                let mut path = root.strip_suffix('/').and_then(|s| Some(s.to_string())).unwrap_or(root.clone());
                 let mut chars = line.chars().peekable();
 
                 fn consume_spaces(chars: &mut Peekable<Chars>) {
