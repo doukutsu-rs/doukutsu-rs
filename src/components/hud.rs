@@ -78,7 +78,7 @@ impl GameEntity<(&Player, &mut Inventory)> for HUD {
         self.max_life = player.max_life;
         self.air = player.air;
         self.air_counter = player.air_counter;
-        self.shock = player.shock_counter / 2 % 2 != 0;
+        self.shock = if state.settings.hud_shock_off { false } else { player.shock_counter / 2 % 2 != 0 };
         self.weapon_count = inventory.get_weapon_count();
         self.current_weapon = inventory.get_current_weapon_idx() as isize;
 
@@ -225,7 +225,7 @@ impl GameEntity<(&Player, &mut Inventory)> for HUD {
                 batch.add_rect(bar_offset + weap_x + 24.0, 32.0 + top, &Rect::new_size(0, 80, bar_width, 8));
             }
 
-            if (self.xp_bar_counter & 0x02) != 0 {
+            if !state.settings.hud_shock_off && (self.xp_bar_counter & 0x02) != 0 {
                 batch.add_rect(bar_offset + weap_x + 24.0, 32.0 + top, &Rect::new_size(40, 80, 40, 8));
             }
 
