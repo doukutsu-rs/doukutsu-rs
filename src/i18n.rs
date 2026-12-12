@@ -67,7 +67,17 @@ impl Locale {
         let is_complete = false;
         let data_type = None;
 
-        Locale { code: code.to_string(), name, font, encoding, stage_encoding, strings, is_present, is_complete, data_type }
+        Locale {
+            code: code.to_string(),
+            name,
+            font,
+            encoding,
+            stage_encoding,
+            strings,
+            is_present,
+            is_complete,
+            data_type,
+        }
     }
 
     fn flatten(json: &serde_json::Value) -> HashMap<String, String> {

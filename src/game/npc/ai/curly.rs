@@ -4,7 +4,7 @@ use crate::common::{Direction, Rect};
 use crate::framework::error::GameResult;
 use crate::game::caret::CaretType;
 use crate::game::npc::{NPCContext, NPC};
-use crate::game::player::{TargetPlayer};
+use crate::game::player::TargetPlayer;
 use crate::game::shared_game_state::SharedGameState;
 use crate::util::rng::RNG;
 
@@ -123,7 +123,11 @@ impl NPC {
         Ok(())
     }
 
-    pub(crate) fn tick_n118_curly_boss(&mut self, state: &mut SharedGameState, NPCContext { players, npc_list, bullet_manager, .. }: NPCContext) -> GameResult {
+    pub(crate) fn tick_n118_curly_boss(
+        &mut self,
+        state: &mut SharedGameState,
+        NPCContext { players, npc_list, bullet_manager, .. }: NPCContext,
+    ) -> GameResult {
         match self.action_num {
             0 => {
                 self.action_num = 1;
@@ -305,7 +309,6 @@ impl NPC {
 
             return Ok(());
         }
-
 
         Ok(())
     }

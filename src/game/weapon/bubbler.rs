@@ -2,8 +2,8 @@ use crate::common::Direction;
 use crate::game::caret::CaretType;
 use crate::game::player::{Player, TargetPlayer};
 use crate::game::shared_game_state::SharedGameState;
-use crate::game::weapon::{Weapon, WeaponLevel};
 use crate::game::weapon::bullet::BulletManager;
+use crate::game::weapon::{Weapon, WeaponLevel};
 
 impl Weapon {
     pub(crate) fn tick_bubbler(

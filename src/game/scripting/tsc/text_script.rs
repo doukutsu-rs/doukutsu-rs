@@ -1537,7 +1537,11 @@ impl TextScriptVM {
                 } else {
                     for npc in game_scene.npc_list.iter_alive(&game_scene.npc_token) {
                         if event_num == npc.event_num {
-                            game_scene.boss_life_bar.set_npc_target(npc.id, &game_scene.npc_list, &game_scene.npc_token);
+                            game_scene.boss_life_bar.set_npc_target(
+                                npc.id,
+                                &game_scene.npc_list,
+                                &game_scene.npc_token,
+                            );
                             break;
                         }
                     }

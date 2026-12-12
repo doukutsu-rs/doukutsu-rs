@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>doukutsu-rs (WebAssembly)</title>
+	<style>
+		html,
+		body {
+			margin: 0;
+			padding: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background: #000;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		#game-container {
+			position: relative;
+			width: 100vw;
+			height: 100vh;
+			background: #000;
+		}
+
+		#game-container canvas {
+			display: block;
+			width: 100% !important;
+			height: 100% !important;
+			outline: none;
+			image-rendering: pixelated;
+			image-rendering: crisp-edges;
+		}
+
+		#overlay {
+			position: fixed;
+			z-index: 50;
+			color: #fff;
+			font-family: sans-serif;
+			text-align: center;
+		}
+	</style>
+	<script>
+		function lockCanvasResolution(c) {
+			const container = document.getElementById('game-container');
+			const dpr = window.devicePixelRatio || 1;
+			const cw = (container && container.clientWidth > 0) ? container.clientWidth : window.innerWidth;
+			const ch = (container && container.clientHeight > 0) ? container.clientHeight : window.innerHeight;
+			const w = Math.round(cw * dpr);
+			const h = Math.round(ch * dpr);
+
+			if (w > 0 && c.width !== w) c.width = w;
+			if (h > 0 && c.height !== h) c.height = h;
+		}
+
+		const resGuard = new MutationObserver((mutations) => {
+			for (const m of mutations) {
+				if (m.target instanceof HTMLCanvasElement) {
+					lockCanvasResolution(m.target);
+				}
+				for (const node of m.addedNodes) {
+					if (node instanceof HTMLCanvasElement) {
+						lockCanvasResolution(node);
+						resGuard.observe(node, { attributes: true, attributeFilter: ['width', 'height'] });
+					}
+				}
+			}
+		});
+
+		window.addEventListener('DOMContentLoaded', () => {
+			const container = document.getElementById('game-container');
+			if (container) {
+				resGuard.observe(container, { childList: true, subtree: true });
+			}
+		});
+
+		window.addEventListener('resize', () => {
+			const c = document.querySelector('#game-container canvas');
+			if (c) lockCanvasResolution(c);
+		});
+	</script>
+</head>
+
+<body>
+	<div id="game-container"></div>
+
+	<div id="overlay">
+		<div id="status">Loading WebAssembly runtime...</div>
+
+		<div id="drop-ui" style="display:none;">
+			<p style="font-size:13px; color:#b4b4c8; margin:10px 0;">
+				Drop your Cave Story <code>data</code> folder here,
+				or select the folder below:
+			</p>
+
+			<input type="file" id="folder-input" webkitdirectory directory multiple style="display:none;">
+
+			<button id="pick-btn" type="button">
+				Select <code>data/</code> Folder
+			</button>
+		</div>
+	</div>
+	<script>
+		const origWidthDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+		const origHeightDesc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'height');
+
+		Object.defineProperty(HTMLCanvasElement.prototype, 'width', {
+			get() { return origWidthDesc.get.call(this); },
+			set(val) {
+				if (val === 300) return;
+				origWidthDesc.set.call(this, val);
+			}
+		});
+
+		Object.defineProperty(HTMLCanvasElement.prototype, 'height', {
+			get() { return origHeightDesc.get.call(this); },
+			set(val) {
+				if (val === 150) return;
+				origHeightDesc.set.call(this, val);
+			}
+		});
+	</script>
+	<script src="./pkg/doukutsu_rs.js"></script>
+	<script src="./pkg/doukutsu_rs_wasm_inline.js"></script>
+	<script src="./data_bundle.js"></script>
+
+	<script>
+		const gameContainer = document.getElementById('game-container');
+		const overlay = document.getElementById('overlay');
+		const statusEl = document.getElementById('status');
+		const dropUi = document.getElementById('drop-ui');
+		const folderInput = document.getElementById('folder-input');
+		const pickBtn = document.getElementById('pick-btn');
+
+		let gameStarted = false;
+		let canvas = null;
+		let nativeWidth = 0;
+		let nativeHeight = 0;
+
+		function setStatus(message) {
+			statusEl.textContent = message;
+		}
+
+		function registerVfsFile(registerFn, cleanPath, bytes) {
+			const regPath = '/' + cleanPath;
+			registerFn(regPath, bytes);
+			if (regPath.includes('/mod/')) {
+				registerFn(regPath.replace('/mod/', '/mod//'), bytes);
+			}
+		}
+
+		function discoverCanvas() {
+			if (canvas) {
+				return;
+			}
+
+			const found = gameContainer.querySelector('canvas');
+
+			if (!found) {
+				return;
+			}
+
+			canvas = found;
+			canvas.tabIndex = 0;
+
+			if (canvas.width > 0 && canvas.height > 0) {
+				nativeWidth = canvas.width;
+				nativeHeight = canvas.height;
+				canvasAttributeObserver.disconnect();
+			} else {
+				canvasAttributeObserver.observe(canvas, {
+					attributes: true,
+					attributeFilter: ['width', 'height']
+				});
+			}
+		}
+
+		const canvasAttributeObserver = new MutationObserver(() => {
+			if (!canvas || nativeWidth || nativeHeight) {
+				return;
+			}
+
+			if (canvas.width > 0 && canvas.height > 0) {
+				nativeWidth = canvas.width;
+				nativeHeight = canvas.height;
+				canvasAttributeObserver.disconnect();
+			}
+		});
+
+		const canvasObserver = new MutationObserver(() => {
+			discoverCanvas();
+		});
+
+		canvasObserver.observe(gameContainer, {
+			childList: true,
+			subtree: true
+		});
+
+		// Base64 decoding
+		function b64ToBytes(b64, label = 'bundle') {
+			if (typeof b64 !== 'string' || b64.length === 0) {
+				throw new Error(`${label} failed to load (file truncated or missing)`);
+			}
+
+			const clean = b64.replace(/\s+/g, '');
+			const pad = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+			const output = new Uint8Array((clean.length * 3) / 4 - pad);
+
+			const chunkSize = 3 * 1024 * 1024;
+			let outputOffset = 0;
+
+			for (let i = 0; i < clean.length; i += chunkSize) {
+				const binary = atob(clean.slice(i, i + chunkSize));
+
+				for (let j = 0; j < binary.length; j++) {
+					output[outputOffset++] = binary.charCodeAt(j);
+				}
+			}
+
+			return output;
+		}
+
+		// TAR extraction
+		function extractTar(buffer, registerFn) {
+			const view = new Uint8Array(buffer);
+			const decoder = new TextDecoder('utf-8');
+
+			let offset = 0;
+			let count = 0;
+
+			while (offset + 512 <= view.length) {
+				const header = view.subarray(offset, offset + 512);
+
+				if (header.every(byte => byte === 0)) {
+					break;
+				}
+
+				const rawName = decoder.decode(header.subarray(0, 100)).replace(/\0.*$/, '');
+				const prefix = decoder.decode(header.subarray(345, 500)).replace(/\0.*$/, '');
+				const sizeOctal = decoder.decode(header.subarray(124, 136)).replace(/\0.*$/, '').trim();
+
+				const typeFlag = header[156];
+				const size = parseInt(sizeOctal || '0', 8);
+
+				offset += 512;
+
+				if (
+					(typeFlag === 0 || typeFlag === 48) &&
+					size > 0 &&
+					offset + size <= view.length
+				) {
+					let fullPath = prefix ? `${prefix}/${rawName}` : rawName;
+					fullPath = fullPath.replace(/^\.\//, '').replace(/^data\//i, '');
+
+					registerVfsFile(registerFn, fullPath, view.subarray(offset, offset + size));
+					count++;
+				}
+
+				offset += Math.ceil(size / 512) * 512;
+			}
+
+			return count;
+		}
+
+		// Register user-selected files
+		async function loadFileList(fileEntries) {
+			dropUi.style.display = 'none';
+			setStatus(`Registering ${fileEntries.length} files...`);
+
+			try {
+				for (const { path, file } of fileEntries) {
+					const clean = path.replace(/^\/+/, '').replace(/^data\//i, '');
+
+					if (!clean) continue;
+
+					const bytes = new Uint8Array(await file.arrayBuffer());
+					registerVfsFile(wasm_bindgen.register_data_file, clean, bytes);
+				}
+
+				launch();
+			} catch (error) {
+				console.error(error);
+				setStatus(`Asset loading error: ${error.message}`);
+				dropUi.style.display = 'block';
+			}
+		}
+
+		// Start the game
+		function launch() {
+			if (gameStarted) return;
+
+			try {
+				wasm_bindgen.start_doukutsu();
+				gameStarted = true;
+				overlay.style.display = 'none';
+
+				requestAnimationFrame(discoverCanvas);
+			} catch (error) {
+				gameStarted = false;
+				overlay.style.display = 'block';
+				setStatus(`Game startup error: ${error.message}`);
+				console.error(error);
+			}
+		}
+
+		// Directory drag-and-drop support
+		async function readDirectoryEntry(entry, prefix = '') {
+			if (entry.isFile) {
+				return new Promise((resolve, reject) => {
+					entry.file(file => resolve([{ path: prefix + file.name, file }]), reject);
+				});
+			}
+
+			if (entry.isDirectory) {
+				const reader = entry.createReader();
+				const entries = [];
+
+				while (true) {
+					const batch = await new Promise((resolve, reject) => {
+						reader.readEntries(resolve, reject);
+					});
+
+					if (!batch.length) break;
+					entries.push(...batch);
+				}
+
+				const nested = await Promise.all(
+					entries.map(child => readDirectoryEntry(child, prefix + child.name + '/'))
+				);
+
+				return nested.flat();
+			}
+
+			return [];
+		}
+
+		pickBtn.addEventListener('click', () => folderInput.click());
+
+		folderInput.addEventListener('change', async event => {
+			const files = Array.from(event.target.files).map(file => ({
+				path: file.webkitRelativePath || file.name,
+				file
+			}));
+
+			if (files.length) {
+				await loadFileList(files);
+			}
+		});
+
+		overlay.addEventListener('dragover', event => {
+			event.preventDefault();
+			overlay.classList.add('dragover');
+		});
+
+		overlay.addEventListener('dragleave', event => {
+			if (!overlay.contains(event.relatedTarget)) {
+				overlay.classList.remove('dragover');
+			}
+		});
+
+		overlay.addEventListener('drop', async event => {
+			event.preventDefault();
+			overlay.classList.remove('dragover');
+
+			const items = Array.from(event.dataTransfer.items || []);
+			const entries = items.map(item => item.webkitGetAsEntry && item.webkitGetAsEntry()).filter(Boolean);
+
+			try {
+				const collected = (await Promise.all(entries.map(entry => readDirectoryEntry(entry)))).flat();
+
+				if (collected.length) {
+					await loadFileList(collected);
+				}
+			} catch (error) {
+				console.error(error);
+				setStatus(`Folder reading error: ${error.message}`);
+				dropUi.style.display = 'block';
+			}
+		});
+
+		gameContainer.addEventListener('pointerdown', event => {
+			if (event.target === canvas && canvas) {
+				canvas.focus({ preventScroll: true });
+			}
+		});
+
+		// WASM initialization
+		async function boot() {
+			try {
+				setStatus('Loading WebAssembly runtime...');
+
+				const wasmBytes = b64ToBytes(window.__WASM_BASE64__, 'WebAssembly');
+				await wasm_bindgen(wasmBytes);
+
+				if (window.__DATA_TAR_B64__) {
+					setStatus('Loading bundled game assets...');
+
+					const tarBytes = b64ToBytes(window.__DATA_TAR_B64__, 'Game data');
+					const count = extractTar(tarBytes.buffer, wasm_bindgen.register_data_file);
+
+					console.log(`Registered ${count} bundled files into VFS.`);
+					launch();
+					return;
+				}
+
+				setStatus('Ready for game assets');
+				dropUi.style.display = 'block';
+			} catch (error) {
+				console.error(error);
+				setStatus(`Boot error: ${error.message}`);
+			}
+		}
+
+		boot();
+	</script>
+</body>
+
+</html>

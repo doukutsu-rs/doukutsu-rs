@@ -68,8 +68,7 @@ impl GameEntity<()> for NumberPopup {
 
         let (frame_x, frame_y) = frame.xy_interpolated(state.frame_time);
         let x = interpolate_fix9_scale(self.prev_x, self.x, state.frame_time) - frame_x;
-        let y = interpolate_fix9_scale(self.prev_y, self.y, state.frame_time) - frame_y - y_offset
-                     - 3.0f32; // This is supposed to be -4, but for some reason -3 looks more accurate
+        let y = interpolate_fix9_scale(self.prev_y, self.y, state.frame_time) - frame_y - y_offset - 3.0f32; // This is supposed to be -4, but for some reason -3 looks more accurate
 
         let n = format!("{:+}", self.value_display);
 

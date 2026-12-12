@@ -82,7 +82,7 @@ pub type GameResult<T = ()> = Result<T, GameError>;
 pub fn map_err_to_break<T, E>(result: Result<T, E>) -> ControlFlow<E, T> {
     match result {
         Result::Ok(t) => ControlFlow::Continue(t),
-        Result::Err(e) => ControlFlow::Break(e)
+        Result::Err(e) => ControlFlow::Break(e),
     }
 }
 

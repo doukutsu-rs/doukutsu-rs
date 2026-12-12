@@ -1,7 +1,8 @@
 //! Tick + present clocks share a single master anchor (`deadline = anchor + period * index`)
 //! so an integer ratio between the two rates produces a deterministic per-frame tick count
 //! instead of bobbling between e.g. 0 and 2 as the clocks drift independently.
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use web_time::Instant;
 
 use crate::common::Color;
 use crate::framework::backend::{BackendShader, VertexData};
@@ -166,9 +167,7 @@ impl FramePacer {
 
         let now = Instant::now();
         let lag_cap = self.tick_delta.checked_mul(MAX_LAG_TICKS).unwrap_or(MAX_LEAD);
-        if now.saturating_duration_since(deadline) > lag_cap
-            || deadline.saturating_duration_since(now) > MAX_LEAD
-        {
+        if now.saturating_duration_since(deadline) > lag_cap || deadline.saturating_duration_since(now) > MAX_LEAD {
             self.hard_reanchor(now);
             deadline = self.tick_deadline(1);
         }
@@ -189,6 +188,9 @@ impl FramePacer {
     }
 
     pub fn wait_for_present(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        return;
+
         if self.present_period.is_zero() {
             return;
         }
@@ -196,9 +198,7 @@ impl FramePacer {
         let mut deadline = self.present_deadline(1);
 
         let lag_cap = self.present_period.checked_mul(MAX_LAG_TICKS).unwrap_or(MAX_LEAD);
-        if now.saturating_duration_since(deadline) > lag_cap
-            || deadline.saturating_duration_since(now) > MAX_LEAD
-        {
+        if now.saturating_duration_since(deadline) > lag_cap || deadline.saturating_duration_since(now) > MAX_LEAD {
             self.hard_reanchor(now);
             deadline = self.present_deadline(1);
         }
@@ -213,7 +213,11 @@ impl FramePacer {
         }
         let spin_until = {
             let cap = Instant::now() + MAX_SPIN;
-            if target < cap { target } else { cap }
+            if target < cap {
+                target
+            } else {
+                cap
+            }
         };
         while Instant::now() < spin_until {
             std::hint::spin_loop();
@@ -289,8 +293,7 @@ impl FramePacer {
             }
             let base = vertices.len() as u16;
             let c = color.to_rgba();
-            let (lx, ly, rx, by) =
-                (lx * pixel_scale, ly * pixel_scale, rx * pixel_scale, by * pixel_scale);
+            let (lx, ly, rx, by) = (lx * pixel_scale, ly * pixel_scale, rx * pixel_scale, by * pixel_scale);
             vertices.push(VertexData { position: (lx, by), uv: (0.0, 0.0), color: c });
             vertices.push(VertexData { position: (lx, ly), uv: (0.0, 0.0), color: c });
             vertices.push(VertexData { position: (rx, ly), uv: (0.0, 0.0), color: c });
@@ -311,9 +314,14 @@ impl FramePacer {
             let abs = signed.unsigned_abs() as f32;
             let h_pixels = ((abs / scale_ns) * (chart_h * 0.5)).min(chart_h * 0.5);
             let rel = abs / target_ns;
-            let color = if rel < 0.10 { bar_ok } else if rel < 0.30 { bar_warn } else { bar_bad };
-            let (top, bot) =
-                if signed >= 0 { (mid_y - h_pixels, mid_y) } else { (mid_y, mid_y + h_pixels) };
+            let color = if rel < 0.10 {
+                bar_ok
+            } else if rel < 0.30 {
+                bar_warn
+            } else {
+                bar_bad
+            };
+            let (top, bot) = if signed >= 0 { (mid_y - h_pixels, mid_y) } else { (mid_y, mid_y + h_pixels) };
             push_quad(&mut vertices, &mut indices, bx, top, bx2, bot, color);
 
             let lat_h = ((sample.swap_latency_ns as f32 / target_ns) * (chart_h * 0.5)).min(chart_h * 0.5);
@@ -330,13 +338,7 @@ impl FramePacer {
         }
 
         if !indices.is_empty() {
-            graphics::draw_triangles_indexed(
-                ctx,
-                &vertices,
-                IndexData::UShort(&indices),
-                None,
-                BackendShader::Fill,
-            )?;
+            graphics::draw_triangles_indexed(ctx, &vertices, IndexData::UShort(&indices), None, BackendShader::Fill)?;
         }
 
         Ok(())
@@ -367,10 +369,7 @@ impl FramePacer {
 
     fn tick_deadline(&self, idx_offset: u32) -> Instant {
         let idx = self.tick_index.saturating_add(idx_offset);
-        self.tick_delta
-            .checked_mul(idx)
-            .and_then(|d| self.master_anchor.checked_add(d))
-            .unwrap_or(self.master_anchor)
+        self.tick_delta.checked_mul(idx).and_then(|d| self.master_anchor.checked_add(d)).unwrap_or(self.master_anchor)
     }
 
     fn present_deadline(&self, idx_offset: u32) -> Instant {

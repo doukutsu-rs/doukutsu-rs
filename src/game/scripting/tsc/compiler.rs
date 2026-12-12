@@ -67,7 +67,7 @@ impl TextScript {
         Ok(TextScript { event_map })
     }
 
-    fn compile_event<I: Iterator<Item=u8>>(
+    fn compile_event<I: Iterator<Item = u8>>(
         iter: &mut Peekable<I>,
         strict: bool,
         encoding: TextScriptEncoding,
@@ -131,7 +131,7 @@ impl TextScript {
         Ok(bytecode)
     }
 
-    fn compile_code<I: Iterator<Item=u8>>(
+    fn compile_code<I: Iterator<Item = u8>>(
         code: &str,
         strict: bool,
         iter: &mut Peekable<I>,

@@ -7,12 +7,12 @@ use crate::common::{Condition, Direction, Flag, Rect};
 use crate::components::number_popup::NumberPopup;
 use crate::game::caret::CaretType;
 use crate::game::map::NPCData;
-use crate::game::npc::{NPC, NPCFlag, NPCLayer, NPCTable};
 use crate::game::npc::list::{NPCAccessToken, NPCCell, NPCList, NPCTokenProvider};
+use crate::game::npc::{NPCFlag, NPCLayer, NPCTable, NPC};
 use crate::game::player::Player;
 use crate::game::shared_game_state::{SharedGameState, TileSize};
 use crate::game::weapon::bullet::Bullet;
-use crate::util::rng::{RNG, Xoroshiro32PlusPlus};
+use crate::util::rng::{Xoroshiro32PlusPlus, RNG};
 
 const MAX_FALL_SPEED: i32 = 0x5FF;
 
@@ -117,7 +117,7 @@ impl NPC {
             id => npc_list.get_npc(id as usize),
         }
     }
-    
+
     pub fn get_parent<'a>(&self, npc_list: &'a NPCList) -> Option<Ref<'a, NPC>> {
         self.get_parent_cell(npc_list).map(|npc| npc.borrow_unmanaged())
     }
@@ -195,10 +195,10 @@ impl NPC {
             && (self.y - self.hit_bounds.top as i32) < (bullet.y + bullet.enemy_hit_height as i32)
             && (self.y + self.hit_bounds.bottom as i32) > (bullet.y - bullet.enemy_hit_height as i32))
             || (self.npc_flags.invulnerable()
-            && (self.x - self.hit_bounds.right as i32) < (bullet.x + bullet.hit_bounds.right as i32)
-            && (self.x + self.hit_bounds.right as i32) > (bullet.x - bullet.hit_bounds.left as i32)
-            && (self.y - self.hit_bounds.top as i32) < (bullet.y + bullet.hit_bounds.bottom as i32)
-            && (self.y + self.hit_bounds.bottom as i32) > (bullet.y - bullet.hit_bounds.top as i32))
+                && (self.x - self.hit_bounds.right as i32) < (bullet.x + bullet.hit_bounds.right as i32)
+                && (self.x + self.hit_bounds.right as i32) > (bullet.x - bullet.hit_bounds.left as i32)
+                && (self.y - self.hit_bounds.top as i32) < (bullet.y + bullet.hit_bounds.bottom as i32)
+                && (self.y + self.hit_bounds.bottom as i32) > (bullet.y - bullet.hit_bounds.top as i32))
     }
 
     /// Creates experience drop for this NPC.
@@ -264,7 +264,13 @@ impl NPCList {
     }
 
     /// Deletes NPCs with specified type.
-    pub fn kill_npcs_by_type(&self, npc_type: u16, smoke: bool, state: &mut SharedGameState, token: &mut impl NPCTokenProvider) {
+    pub fn kill_npcs_by_type(
+        &self,
+        npc_type: u16,
+        smoke: bool,
+        state: &mut SharedGameState,
+        token: &mut impl NPCTokenProvider,
+    ) {
         self.for_each_alive_mut(token, |mut npc| {
             if npc.npc_type != npc_type {
                 return;
@@ -295,7 +301,14 @@ impl NPCList {
     }
 
     /// Called once NPC is killed, creates smoke and drops.
-    pub fn kill_npc(&self, id: usize, vanish: bool, can_drop_missile: bool, state: &mut SharedGameState, token: &mut NPCAccessToken) {
+    pub fn kill_npc(
+        &self,
+        id: usize,
+        vanish: bool,
+        can_drop_missile: bool,
+        state: &mut SharedGameState,
+        token: &mut NPCAccessToken,
+    ) {
         if let Some(npc) = self.get_npc(id) {
             let mut npc = npc.borrow_mut(token);
 

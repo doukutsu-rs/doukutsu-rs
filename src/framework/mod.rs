@@ -8,6 +8,9 @@ pub mod backend_horizon;
 pub mod backend_null;
 #[cfg(feature = "backend-sdl")]
 pub mod backend_sdl2;
+#[cfg(feature = "backend-web")]
+#[cfg(feature = "backend-web")]
+pub mod backend_web;
 pub mod clipboard;
 pub mod context;
 pub mod error;

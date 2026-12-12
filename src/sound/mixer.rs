@@ -1,12 +1,12 @@
-use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::Instant;
-use num_traits::clamp;
 use crate::framework::filesystem::File;
-use organya::org_playback::OrgPlaybackEngine;
 use crate::sound::ogg_playback::OggPlaybackEngine;
+use crate::sound::{InterpolationMode, PlaybackMessage, PlaybackState, PlaybackStateType, FADEOUT_DURATION};
+use num_traits::clamp;
+use organya::org_playback::OrgPlaybackEngine;
 use organya::pixtone::PixTonePlayback;
 use organya::wave_bank::SoundBank;
-use crate::sound::{PlaybackMessage, PlaybackState, PlaybackStateType, InterpolationMode, FADEOUT_DURATION};
+use std::sync::mpsc::{Receiver, TryRecvError};
+use web_time::Instant;
 
 pub struct DoukutsuMixer {
     rx: Receiver<PlaybackMessage>,
@@ -19,7 +19,7 @@ pub struct DoukutsuMixer {
     org_engine: Box<OrgPlaybackEngine>,
     ogg_engine: Box<OggPlaybackEngine>,
     pixtone: Box<PixTonePlayback>,
-    
+
     bgm_buf: Vec<u16>,
     pxt_buf: Vec<u16>,
     bgm_index: usize,
@@ -75,7 +75,7 @@ impl DoukutsuMixer {
         self.sample_rate = sample_rate;
         self.org_engine.set_sample_rate((sample_rate / self.speed) as usize);
         self.ogg_engine.set_sample_rate((sample_rate / self.speed) as usize);
-        
+
         let buf_size = sample_rate as usize * 10 / 1000;
         self.bgm_buf.resize(buf_size * 2, 0x8000);
         self.pxt_buf.resize(buf_size, 0x8000);
@@ -232,7 +232,10 @@ impl DoukutsuMixer {
                     self.bgm_vol = self.bgm_vol_saved;
                 }
 
-                match (lewton::inside_ogg::OggStreamReader::new(file_intro), lewton::inside_ogg::OggStreamReader::new(file_loop)) {
+                match (
+                    lewton::inside_ogg::OggStreamReader::new(file_intro),
+                    lewton::inside_ogg::OggStreamReader::new(file_loop),
+                ) {
                     (Ok(song_intro), Ok(song_loop)) => {
                         self.ogg_engine.start_multi(Box::new(song_intro), Box::new(song_loop));
                         self.bgm_buf.fill(0x8000);

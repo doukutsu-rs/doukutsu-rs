@@ -38,12 +38,20 @@ pub trait Interpolatable {
 
     #[inline]
     fn interpolate_relative_x(&self, target: &dyn Interpolatable, frame_delta: f64) -> f32 {
-        interpolate_fix9_scale(self.prev_position_x() - target.prev_position_x(), self.position_x() - target.position_x(), frame_delta)
+        interpolate_fix9_scale(
+            self.prev_position_x() - target.prev_position_x(),
+            self.position_x() - target.position_x(),
+            frame_delta,
+        )
     }
 
     #[inline]
     fn interpolate_relative_y(&self, target: &dyn Interpolatable, frame_delta: f64) -> f32 {
-        interpolate_fix9_scale(self.prev_position_y() - target.prev_position_y(), self.position_y() - target.position_y(), frame_delta)
+        interpolate_fix9_scale(
+            self.prev_position_y() - target.prev_position_y(),
+            self.position_y() - target.position_y(),
+            frame_delta,
+        )
     }
 
     #[inline]

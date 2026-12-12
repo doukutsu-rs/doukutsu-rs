@@ -1,10 +1,10 @@
-use std::any::Any;
-use std::sync::{Arc, Mutex};
-use std::sync::mpsc::{self, Receiver, Sender};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use crate::framework::backend::{BackendAudio, AudioEvent};
+use crate::framework::backend::{AudioEvent, BackendAudio};
 use crate::framework::error::{GameError, GameResult};
 use crate::framework::sound::null_impl::NullAudio;
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use std::any::Any;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 
 /// Creates the audio backend, falling back to silence if no output device could be opened.
 pub fn new_audio() -> GameResult<Box<dyn BackendAudio>> {
@@ -37,15 +37,7 @@ impl CpalAudio {
 
         let (error_tx, error_rx) = mpsc::channel();
 
-        Ok(Box::new(Self {
-            stream: None,
-            sample_rate,
-            channels,
-            paused: false,
-            error_rx,
-            error_tx,
-            callback: None,
-        }))
+        Ok(Box::new(Self { stream: None, sample_rate, channels, paused: false, error_rx, error_tx, callback: None }))
     }
 
     fn select_output_device(host: &cpal::Host) -> GameResult<(cpal::Device, cpal::SupportedStreamConfig)> {
@@ -75,32 +67,40 @@ impl CpalAudio {
         Err(GameError::AudioError("No usable output device found".to_string()))
     }
 
-    fn create_stream<T>(&self, device: &cpal::Device, config: &cpal::StreamConfig, callback: Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>) -> GameResult<cpal::Stream>
-    where T: cpal::SizedSample + cpal::FromSample<f32>
+    fn create_stream<T>(
+        &self,
+        device: &cpal::Device,
+        config: &cpal::StreamConfig,
+        callback: Arc<Mutex<Box<dyn FnMut(&mut [f32]) + Send>>>,
+    ) -> GameResult<cpal::Stream>
+    where
+        T: cpal::SizedSample + cpal::FromSample<f32>,
     {
         let error_tx = self.error_tx.clone();
         let mut f32_buf = Vec::new();
-        let stream = device.build_output_stream(
-            config,
-            move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
-                if f32_buf.len() != data.len() {
-                    f32_buf.resize(data.len(), 0.0);
-                }
+        let stream = device
+            .build_output_stream(
+                config,
+                move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+                    if f32_buf.len() != data.len() {
+                        f32_buf.resize(data.len(), 0.0);
+                    }
 
-                if let Ok(mut cb) = callback.lock() {
-                    cb(&mut f32_buf);
-                }
+                    if let Ok(mut cb) = callback.lock() {
+                        cb(&mut f32_buf);
+                    }
 
-                for (o, i) in data.iter_mut().zip(f32_buf.iter()) {
-                    *o = T::from_sample(*i);
-                }
-            },
-            move |err| {
-                log::error!("CPAL stream error: {}", err);
-                let _ = error_tx.send(AudioEvent::DeviceLost);
-            },
-            None
-        ).map_err(|e| GameError::AudioError(e.to_string()))?;
+                    for (o, i) in data.iter_mut().zip(f32_buf.iter()) {
+                        *o = T::from_sample(*i);
+                    }
+                },
+                move |err| {
+                    log::error!("CPAL stream error: {}", err);
+                    let _ = error_tx.send(AudioEvent::DeviceLost);
+                },
+                None,
+            )
+            .map_err(|e| GameError::AudioError(e.to_string()))?;
 
         Ok(stream)
     }

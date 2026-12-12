@@ -1,0 +1,4 @@
+[package]
+name = "imgui-stub"
+version = "0.12.0"
+edition = "2021"

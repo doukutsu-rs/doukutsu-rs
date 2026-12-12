@@ -1,10 +1,10 @@
-use crate::common::{Direction, interpolate_fix9_scale, Rect};
+use crate::common::{interpolate_fix9_scale, Direction, Rect};
 use crate::entity::GameEntity;
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::game::frame::Frame;
-use crate::game::shared_game_state::SharedGameState;
 use crate::game::player::{Player, TargetPlayer};
+use crate::game::shared_game_state::SharedGameState;
 use crate::game::weapon::bullet::{Bullet, BulletManager};
 
 pub struct WhimsicalStar {

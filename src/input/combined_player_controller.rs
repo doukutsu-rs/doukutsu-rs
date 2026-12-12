@@ -1,6 +1,4 @@
-use crate::{
-    framework::{context::Context, error::GameResult},
-};
+use crate::framework::{context::Context, error::GameResult};
 use crate::game::shared_game_state::SharedGameState;
 
 use super::player_controller::PlayerController;

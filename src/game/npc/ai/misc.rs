@@ -1171,7 +1171,7 @@ impl BorrowedNPC<'_> {
     pub(crate) fn tick_n146_lightning(
         &mut self,
         state: &mut SharedGameState,
-        NPCContext {  npc_list, flash, .. }: NPCContext,
+        NPCContext { npc_list, flash, .. }: NPCContext,
     ) -> GameResult {
         match self.action_num {
             0 | 1 => {

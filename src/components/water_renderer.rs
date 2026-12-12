@@ -2,11 +2,11 @@ use std::cell::RefCell;
 
 use crate::common::{Color, Rect};
 use crate::framework::backend::{BackendShader, VertexData};
-use crate::framework::render::sprite_batch::SpriteBatchCommand;
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::framework::graphics;
 use crate::framework::graphics::BlendMode;
+use crate::framework::render::sprite_batch::SpriteBatchCommand;
 use crate::game::frame::Frame;
 use crate::game::map::{WaterParamEntry, WaterParams, WaterRegionType};
 use crate::game::npc::list::{NPCAccessToken, NPCList};

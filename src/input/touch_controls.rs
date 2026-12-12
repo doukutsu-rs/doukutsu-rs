@@ -58,10 +58,7 @@ impl TouchControls {
     }
 
     pub fn find_point_in(&self, bounds: Rect) -> Option<TouchPoint> {
-        self.points
-            .iter()
-            .find(|p| p.is_in(bounds))
-            .map(|p| *p)
+        self.points.iter().find(|p| p.is_in(bounds)).map(|p| *p)
     }
 
     pub fn point_in(&self, bounds: Rect) -> Option<u64> {

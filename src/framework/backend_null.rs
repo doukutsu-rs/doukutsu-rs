@@ -7,8 +7,8 @@ use imgui::{DrawData, TextureId, Ui};
 
 use crate::common::{Color, Rect};
 use crate::framework::backend::{
-    Backend, BackendCallbacks, BackendEventLoop, BackendRenderer, BackendShader, BackendTexture,
-    BackendAudio, VertexData,
+    Backend, BackendAudio, BackendCallbacks, BackendEventLoop, BackendRenderer, BackendShader, BackendTexture,
+    VertexData,
 };
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;

@@ -55,10 +55,7 @@ pub struct Xoroshiro32PlusPlus(Cell<(u16, u16)>);
 
 impl Xoroshiro32PlusPlus {
     pub fn new(seed: u32) -> Xoroshiro32PlusPlus {
-        Xoroshiro32PlusPlus(Cell::new((
-            (seed & 0xffff) as u16,
-            (seed >> 16 & 0xffff) as u16
-        )))
+        Xoroshiro32PlusPlus(Cell::new(((seed & 0xffff) as u16, (seed >> 16 & 0xffff) as u16)))
     }
 
     pub fn next_u16(&self) -> u16 {
@@ -81,10 +78,7 @@ impl Xoroshiro32PlusPlus {
     }
 
     pub fn load_state(&mut self, state: u32) {
-        self.0.replace((
-            (state & 0xffff) as u16,
-            ((state >> 16) & 0xffff) as u16
-        ));
+        self.0.replace(((state & 0xffff) as u16, ((state >> 16) & 0xffff) as u16));
     }
 }
 

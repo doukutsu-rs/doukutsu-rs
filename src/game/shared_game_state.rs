@@ -1,6 +1,6 @@
 use std::cmp;
 
-use chrono::{Datelike, Local};
+use chrono::{Datelike, Utc};
 
 use crate::common::{ControlFlags, Direction, FadeState};
 use crate::components::draw_common::{draw_number, Alignment};
@@ -10,10 +10,10 @@ use crate::discord::DiscordRPC;
 use crate::engine_constants::{EngineConstants, RootType};
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
+use crate::framework::filesystem;
 use crate::framework::graphics::{create_texture_mutable, set_render_target};
 use crate::framework::render::sprite_batch::SpriteBatch as FrameworkSpriteBatch;
 use crate::framework::vfs::OpenOptions;
-use crate::framework::filesystem;
 use crate::game::aspect_ratio::AspectRatio;
 use crate::game::caret::{Caret, CaretType};
 use crate::game::npc::NPCTable;
@@ -194,7 +194,7 @@ pub enum Season {
 
 impl Season {
     pub fn current() -> Season {
-        let now = Local::now();
+        let now = Utc::now();
 
         if (now.month() == 10 && now.day() > 25) || (now.month() == 11 && now.day() < 3) {
             Season::Halloween
@@ -410,9 +410,9 @@ impl SharedGameState {
         sound_manager.set_song_volume(settings.bgm_volume);
         sound_manager.set_sfx_volume(settings.sfx_volume);
 
-        let current_time = Local::now();
+        let current_time = Utc::now();
         let more_rust = (current_time.month() == 7 && current_time.day() == 7) || settings.more_rust;
-        let seed = chrono::Local::now().timestamp() as i32;
+        let seed = Utc::now().timestamp() as i32;
 
         #[cfg(feature = "discord-rpc")]
         let discord_rpc_app_id = match option_env!("DISCORD_RPC_APP_ID") {
@@ -559,7 +559,10 @@ impl SharedGameState {
             let path = if constants.active_root.support_locales {
                 // If the active root support locales, we'll try to set active root to the translation data dir.
                 format!("{}{}/", constants.active_root.base_path(), &locale.code)
-            } else if constants.active_root.root_type == RootType::Translation && locale.code != constants.base_locale && locale.is_complete {
+            } else if constants.active_root.root_type == RootType::Translation
+                && locale.code != constants.base_locale
+                && locale.is_complete
+            {
                 // Only the main game can have translations of different data types,
                 // so we'll try to find the translation data dir in the main root.
                 // We only need to do it if the translation is complete; otherwise it could be missing,
@@ -734,7 +737,7 @@ impl SharedGameState {
         self.control_flags.0 = 0;
         self.game_flags = BitVec::with_size(8000);
         self.fade_state = FadeState::Hidden;
-        self.game_rng = XorShift::new(chrono::Local::now().timestamp() as i32);
+        self.game_rng = XorShift::new(Utc::now().timestamp() as i32);
         self.teleporter_slots.clear();
         self.quake_counter = 0;
         self.carets.clear();

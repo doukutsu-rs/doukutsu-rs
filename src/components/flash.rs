@@ -18,9 +18,7 @@ pub struct Flash {
 
 impl Flash {
     pub fn new() -> Flash {
-        Flash {
-            state: FlashState::None
-        }
+        Flash { state: FlashState::None }
     }
 
     pub fn set_cross(&mut self, x: i32, y: i32) {
@@ -41,18 +39,10 @@ impl GameEntity<()> for Flash {
         match self.state {
             FlashState::None => {}
             FlashState::Cross(x, y, tick) => {
-                self.state = if tick > 128 {
-                    FlashState::None
-                } else {
-                    FlashState::Cross(x, y, tick + 1)
-                };
+                self.state = if tick > 128 { FlashState::None } else { FlashState::Cross(x, y, tick + 1) };
             }
             FlashState::Blink(tick) => {
-                self.state = if tick > 20 {
-                    FlashState::None
-                } else {
-                    FlashState::Blink(tick + 1)
-                };
+                self.state = if tick > 20 { FlashState::None } else { FlashState::Blink(tick + 1) };
             }
         }
         Ok(())
@@ -67,17 +57,13 @@ impl GameEntity<()> for Flash {
                 let tick = tick as f32 + state.frame_time as f32;
                 let frame_pos = frame.xy_interpolated(state.frame_time);
 
-                let (cen_x, cen_y) = (
-                    (x as f32 / 512.0) - frame_pos.0,
-                    (y as f32 / 512.0) - frame_pos.1
-                );
+                let (cen_x, cen_y) = ((x as f32 / 512.0) - frame_pos.0, (y as f32 / 512.0) - frame_pos.1);
 
                 let width = if tick > 100.0 {
                     (1.0 - (tick - 100.0).max(0.0) / 28.0).powf(2.0) * state.canvas_size.0
                 } else {
                     (1.0 - (0.97f32).powf(tick)).max(0.0) * state.canvas_size.0
                 };
-
 
                 let mut rect = Rect {
                     left: 0,

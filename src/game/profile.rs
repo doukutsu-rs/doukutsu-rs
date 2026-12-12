@@ -1,9 +1,9 @@
 use std::io;
 
-use byteorder::{BE, LE, ReadBytesExt, WriteBytesExt};
+use byteorder::{ReadBytesExt, WriteBytesExt, BE, LE};
 use num_traits::{clamp, FromPrimitive};
 
-use crate::common::{Direction, FadeState, get_timestamp};
+use crate::common::{get_timestamp, Direction, FadeState};
 use crate::framework::context::Context;
 use crate::framework::error::GameError::ResourceLoadError;
 use crate::framework::error::GameResult;
@@ -54,7 +54,8 @@ impl GameProfile {
         state.control_flags.set_tick_world(true);
         state.control_flags.set_control_enabled(true);
 
-        let _ = state.sound_manager.play_song(self.current_song as usize, &state.constants, &state.settings, ctx, false);
+        let _ =
+            state.sound_manager.play_song(self.current_song as usize, &state.constants, &state.settings, ctx, false);
 
         game_scene.inventory_player1.current_weapon = self.current_weapon as u16;
         game_scene.inventory_player1.current_item = self.current_item as u16;
@@ -157,7 +158,11 @@ impl GameProfile {
         game_scene.player2.skin.apply_gamestate(state);
     }
 
-    pub fn dump(state: &mut SharedGameState, game_scene: &mut GameScene, target_player: Option<TargetPlayer>) -> GameProfile {
+    pub fn dump(
+        state: &mut SharedGameState,
+        game_scene: &mut GameScene,
+        target_player: Option<TargetPlayer>,
+    ) -> GameProfile {
         let player = match target_player.unwrap_or(TargetPlayer::Player1) {
             TargetPlayer::Player1 => &game_scene.player1,
             TargetPlayer::Player2 => &game_scene.player2,

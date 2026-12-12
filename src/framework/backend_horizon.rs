@@ -21,8 +21,7 @@ use deko3d::{
 
 use crate::common::{Color, Rect};
 use crate::framework::backend::{
-    Backend, BackendEventLoop, BackendGamepad, BackendRenderer, BackendShader, BackendTexture,
-    VertexData,
+    Backend, BackendEventLoop, BackendGamepad, BackendRenderer, BackendShader, BackendTexture, VertexData,
 };
 use crate::framework::context::Context;
 use crate::framework::error::{GameError, GameResult};
@@ -356,10 +355,18 @@ impl HorizonEventLoop {
                 let mask = 1 << i;
 
                 if i == 8 {
-                    ctx.gamepad_context.set_axis_value(id as u32, Axis::TriggerLeft, if buttons_down & mask != 0 { 1.0 } else { 0.0 });
+                    ctx.gamepad_context.set_axis_value(
+                        id as u32,
+                        Axis::TriggerLeft,
+                        if buttons_down & mask != 0 { 1.0 } else { 0.0 },
+                    );
                     continue;
                 } else if i == 9 {
-                    ctx.gamepad_context.set_axis_value(id as u32, Axis::TriggerRight, if buttons_down & mask != 0 { 1.0 } else { 0.0 });
+                    ctx.gamepad_context.set_axis_value(
+                        id as u32,
+                        Axis::TriggerRight,
+                        if buttons_down & mask != 0 { 1.0 } else { 0.0 },
+                    );
                     continue;
                 }
 
@@ -849,13 +856,7 @@ impl BackendRenderer for Deko3DRenderer {
             ),
         );
 
-        Ok(Box::new(Deko3DTexture {
-            dimensions: (width, height),
-            desc_memory,
-            memory,
-            image,
-            renderer: self,
-        }))
+        Ok(Box::new(Deko3DTexture { dimensions: (width, height), desc_memory, memory, image, renderer: self }))
     }
 
     fn create_texture(&mut self, width: u16, height: u16, data: &[u8]) -> GameResult<Box<dyn BackendTexture>> {
@@ -927,13 +928,7 @@ impl BackendRenderer for Deko3DRenderer {
         self.queue.wait_idle();
         cmdbuf.clear();
 
-        Ok(Box::new(Deko3DTexture {
-            dimensions: (width, height),
-            desc_memory,
-            memory,
-            image,
-            renderer: self,
-        }))
+        Ok(Box::new(Deko3DTexture { dimensions: (width, height), desc_memory, memory, image, renderer: self }))
     }
 
     fn set_blend_mode(&mut self, blend: BlendMode) -> GameResult {

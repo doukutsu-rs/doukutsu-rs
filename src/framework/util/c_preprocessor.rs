@@ -351,13 +351,34 @@ impl<'a> Lexer<'a> {
         let c = bytes[i];
         let two = |a: u8, b: u8| i + 1 < bytes.len() && bytes[i] == a && bytes[i + 1] == b;
         let tok = match c {
-            b'(' => { self.pos += 1; Tok::LParen }
-            b')' => { self.pos += 1; Tok::RParen }
-            b'!' if two(b'!', b'=') => { self.pos += 2; Tok::Ne }
-            b'!' => { self.pos += 1; Tok::Not }
-            b'=' if two(b'=', b'=') => { self.pos += 2; Tok::Eq }
-            b'&' if two(b'&', b'&') => { self.pos += 2; Tok::And }
-            b'|' if two(b'|', b'|') => { self.pos += 2; Tok::Or }
+            b'(' => {
+                self.pos += 1;
+                Tok::LParen
+            }
+            b')' => {
+                self.pos += 1;
+                Tok::RParen
+            }
+            b'!' if two(b'!', b'=') => {
+                self.pos += 2;
+                Tok::Ne
+            }
+            b'!' => {
+                self.pos += 1;
+                Tok::Not
+            }
+            b'=' if two(b'=', b'=') => {
+                self.pos += 2;
+                Tok::Eq
+            }
+            b'&' if two(b'&', b'&') => {
+                self.pos += 2;
+                Tok::And
+            }
+            b'|' if two(b'|', b'|') => {
+                self.pos += 2;
+                Tok::Or
+            }
             b'0'..=b'9' => {
                 let start = i;
                 while self.pos < bytes.len() && bytes[self.pos].is_ascii_digit() {

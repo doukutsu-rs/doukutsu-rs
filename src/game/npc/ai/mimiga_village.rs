@@ -6,7 +6,7 @@ use crate::common::Direction;
 use crate::framework::error::GameResult;
 use crate::game::npc::list::BorrowedNPC;
 use crate::game::npc::{NPCContext, NPC};
-use crate::game::player::{TargetPlayer};
+use crate::game::player::TargetPlayer;
 use crate::game::shared_game_state::SharedGameState;
 use crate::util::rng::RNG;
 

@@ -3,8 +3,8 @@ use itertools::Itertools;
 use crate::common::Rect;
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
-use crate::framework::viewport::{InsetMode, ScalingMode};
 use crate::framework::filesystem;
+use crate::framework::viewport::{InsetMode, ScalingMode};
 use crate::game::aspect_ratio::AspectRatio;
 use crate::game::settings::VSyncMode;
 use crate::game::shared_game_state::{CutsceneSkipMode, ScreenShakeIntensity, SharedGameState, TimingMode, WindowMode};
@@ -412,7 +412,7 @@ impl SettingsMenu {
                 // TODO: dehardcode this Rect
                 symbols: &[
                     (save_warn_char.0, Rect::new_size(16, 0, 16, 16)), // ! - locale with different data type
-                    (no_data_char.0, Rect::new_size(32, 0, 16, 16)), // 0 - locale with no data
+                    (no_data_char.0, Rect::new_size(32, 0, 16, 16)),   // 0 - locale with no data
                 ],
                 texture: "icons",
             }
@@ -438,7 +438,11 @@ impl SettingsMenu {
             let mut entry = locale.name.clone();
             if !locale.is_present {
                 entry.push(no_data_char.0)
-            } else if locale.code != state.constants.base_locale && active_root.support_locales && active_root.data_type != locale.data_type || main_root.data_type != locale.data_type {
+            } else if locale.code != state.constants.base_locale
+                && active_root.support_locales
+                && active_root.data_type != locale.data_type
+                || main_root.data_type != locale.data_type
+            {
                 has_diff_data_locales = true;
                 entry.push(save_warn_char.0);
             }
@@ -452,7 +456,9 @@ impl SettingsMenu {
             self.language.push_entry(
                 LanguageMenuEntry::Warning,
                 MenuEntry::LongText(
-                    state.loc.tt("menus.options_menu.language_menu.warnings.different_type", &[("icon", save_warn_char.1)]),
+                    state
+                        .loc
+                        .tt("menus.options_menu.language_menu.warnings.different_type", &[("icon", save_warn_char.1)]),
                     false,
                     false,
                 ),
@@ -1327,10 +1333,9 @@ fn aspect_ratio_index(value: &str) -> usize {
         AspectRatio::Default => 0,
         AspectRatio::Unrestricted => 1,
         AspectRatio::Stretch => 2,
-        AspectRatio::Locked { w, h } => ASPECT_PRESETS
-            .iter()
-            .position(|&(pw, ph)| pw == w && ph == h)
-            .map_or(0, |i| i + ASPECT_SPECIAL.len()),
+        AspectRatio::Locked { w, h } => {
+            ASPECT_PRESETS.iter().position(|&(pw, ph)| pw == w && ph == h).map_or(0, |i| i + ASPECT_SPECIAL.len())
+        }
     }
 }
 

@@ -19,8 +19,8 @@ pub fn field_offset<T, U, F: for<'a> FnOnce(&'a T) -> &'a U>(f: F) -> usize {
 }
 
 pub fn return_param<T, F>(f: F) -> T
-    where
-        F: FnOnce(&mut T),
+where
+    F: FnOnce(&mut T),
 {
     let mut val = unsafe { mem::zeroed() };
     f(&mut val);

@@ -1,9 +1,7 @@
 use std::mem;
 
 use crate::common::{Color, Rect};
-use crate::framework::backend::{
-    BackendTexture, BackendVertexBuffer, BufferUsage, PrimitiveType, VertexData,
-};
+use crate::framework::backend::{BackendTexture, BackendVertexBuffer, BufferUsage, PrimitiveType, VertexData};
 use crate::framework::context::Context;
 use crate::framework::error::GameResult;
 use crate::framework::render::effect::BackendEffect;
@@ -108,11 +106,7 @@ impl SpriteBatch {
                 uv: (src.left * tex_scale_x, src.bottom * tex_scale_y),
                 color,
             },
-            VertexData {
-                position: (dest.left, dest.top),
-                uv: (src.left * tex_scale_x, src.top * tex_scale_y),
-                color,
-            },
+            VertexData { position: (dest.left, dest.top), uv: (src.left * tex_scale_x, src.top * tex_scale_y), color },
             VertexData {
                 position: (dest.right, dest.top),
                 uv: (src.right * tex_scale_x, src.top * tex_scale_y),

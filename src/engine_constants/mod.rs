@@ -19,8 +19,8 @@ use crate::game::shared_game_state::{FontData, Season};
 use crate::game::stage::StageData;
 use crate::graphics::texture_set::TextureSet;
 use crate::i18n::Locale;
-use organya::pixtone::{Channel, Envelope, PixToneParameters, Waveform};
 use crate::sound::SoundManager;
+use organya::pixtone::{Channel, Envelope, PixToneParameters, Waveform};
 
 mod npcs;
 
@@ -247,7 +247,6 @@ impl GamepadConsts {
     }
 }
 
-
 #[derive(Clone, Copy, Debug, strum_macros::Display, PartialEq)]
 pub enum DataType {
     #[strum(serialize = "Cave Story+ (PC)")]
@@ -285,24 +284,35 @@ impl DataType {
             Some(Self::WiiWare)
         } else if filesystem::exists(ctx, format!("{root_dsiware}/buid_time.txt")) {
             Some(Self::DSiWare)
-        } else if filesystem::exists(ctx, format!("{root_path}/darken.tex")) || filesystem::exists(ctx, format!("{root_path}/darken.png")) {
+        } else if filesystem::exists(ctx, format!("{root_path}/darken.tex"))
+            || filesystem::exists(ctx, format!("{root_path}/darken.png"))
+        {
             Some(Self::EShop)
         } else if filesystem::exists(ctx, format!("{root_cs3d}/stage3d/")) {
             Some(Self::CS3D)
-        } else if filesystem::exists(ctx, format!("{root_base}/Nicalis.bmp")) || filesystem::exists(ctx, format!("{root_base}/Nicalis.png")) {
+        } else if filesystem::exists(ctx, format!("{root_base}/Nicalis.bmp"))
+            || filesystem::exists(ctx, format!("{root_base}/Nicalis.png"))
+        {
             Some(Self::Plus)
         } else if filesystem::exists(ctx, format!("{root_path}/mrmap.bin")) {
             Some(Self::CSE2E)
         } else if filesystem::exists(ctx, format!("{root_path}/stage.dat")) {
             Some(Self::NXEngineEvo)
-        } else if filesystem::exists(ctx, format!("{root_path}/PIXEL.pbm")) || filesystem::exists(ctx, format!("{root_path}/PIXEL.png")) {
+        } else if filesystem::exists(ctx, format!("{root_path}/PIXEL.pbm"))
+            || filesystem::exists(ctx, format!("{root_path}/PIXEL.png"))
+        {
             Some(Self::Freeware)
         } else {
             None
         }
     }
 
-    pub fn apply_constants(&self, ctx: &mut Context, constants: &mut EngineConstants, sound_manager: &mut SoundManager) -> GameResult {
+    pub fn apply_constants(
+        &self,
+        ctx: &mut Context,
+        constants: &mut EngineConstants,
+        sound_manager: &mut SoundManager,
+    ) -> GameResult {
         constants.data_type = Some(*self);
 
         match *self {
@@ -311,17 +321,17 @@ impl DataType {
                 constants.apply_csplus_patches(sound_manager);
                 constants.apply_csplus_nx_patches();
                 constants.load_nx_stringtable(ctx)?;
-            },
+            }
             Self::WiiWareDemo => {
                 constants.apply_csplus_patches(sound_manager);
                 constants.apply_csdemo_patches();
-            },
+            }
             Self::WiiWare => {
                 constants.apply_csplus_patches(sound_manager);
-            },
+            }
             Self::Plus => {
                 constants.apply_csplus_patches(sound_manager);
-            },
+            }
             _ => {}
         }
 
@@ -332,23 +342,23 @@ impl DataType {
         match *self {
             Self::Switch | Self::Plus | Self::WiiWare | Self::WiiWareDemo => "/base/".to_owned(),
             Self::DSiWare => "/root/".to_owned(),
-            _ => "/".to_owned()
+            _ => "/".to_owned(),
         }
     }
 
     pub fn is_supported(&self) -> bool {
         match self {
             Self::DSiWare | Self::EShop | Self::CS3D => false,
-            _ => true
+            _ => true,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RootType {
-    Base, // "/" path. Supports mods and locales.
-    Mod, // Mod root (not CS+ challenge). Doesn't support mods, but supports locales.
-    Translation // Translation of the main game. Doesn't support mods and locales.
+    Base,        // "/" path. Supports mods and locales.
+    Mod,         // Mod root (not CS+ challenge). Doesn't support mods, but supports locales.
+    Translation, // Translation of the main game. Doesn't support mods and locales.
 }
 
 #[derive(Clone, Debug)]
@@ -364,12 +374,7 @@ pub struct DataRoot {
 
 impl Default for DataRoot {
     fn default() -> Self {
-        Self {
-            data_type: None,
-            root_type: RootType::Base,
-            path: "/".to_string(),
-            support_locales: false
-        }
+        Self { data_type: None, root_type: RootType::Base, path: "/".to_string(), support_locales: false }
     }
 }
 
@@ -427,7 +432,6 @@ impl DataRoot {
         true
     }
 }
-
 
 #[derive(Debug, Clone)]
 pub struct EngineConstants {
@@ -1816,10 +1820,12 @@ impl EngineConstants {
                 };
                 // Swap x-y and a-b buttons on nintendo map (must be done here to comply with the nicalis button table)
                 let button = holder.button_rects.get(&Button::North).unwrap()[3].clone();
-                holder.button_rects.get_mut(&Button::North).unwrap()[3] = holder.button_rects.get(&Button::West).unwrap()[3];
+                holder.button_rects.get_mut(&Button::North).unwrap()[3] =
+                    holder.button_rects.get(&Button::West).unwrap()[3];
                 holder.button_rects.get_mut(&Button::West).unwrap()[3] = button;
                 let button = holder.button_rects.get(&Button::South).unwrap()[3].clone();
-                holder.button_rects.get_mut(&Button::South).unwrap()[3] = holder.button_rects.get(&Button::East).unwrap()[3];
+                holder.button_rects.get_mut(&Button::South).unwrap()[3] =
+                    holder.button_rects.get(&Button::East).unwrap()[3];
                 holder.button_rects.get_mut(&Button::East).unwrap()[3] = button;
 
                 holder
@@ -1971,7 +1977,13 @@ impl EngineConstants {
         // Mod translations must be of the same data type as the mod root
     }
 
-    pub fn set_active_root(&mut self, ctx: &mut Context, new_root: String, settings: &Settings, sound_manager: &mut SoundManager) -> bool {
+    pub fn set_active_root(
+        &mut self,
+        ctx: &mut Context,
+        new_root: String,
+        settings: &Settings,
+        sound_manager: &mut SoundManager,
+    ) -> bool {
         log::debug!("Switching to a new root: {}", &new_root);
 
         if self.roots.is_empty() {

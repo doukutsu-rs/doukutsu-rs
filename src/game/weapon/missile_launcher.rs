@@ -2,8 +2,8 @@ use crate::common::Direction;
 use crate::game::caret::CaretType;
 use crate::game::player::{Player, TargetPlayer};
 use crate::game::shared_game_state::SharedGameState;
-use crate::game::weapon::{Weapon, WeaponLevel};
 use crate::game::weapon::bullet::{Bullet, BulletManager};
+use crate::game::weapon::{Weapon, WeaponLevel};
 
 impl Weapon {
     pub(crate) fn tick_missile_launcher(
@@ -48,7 +48,7 @@ impl Weapon {
             Direction::Left if player.up => {
                 let mut bullet =
                     Bullet::new(player.x - 0x200, player.y - 0x1000, btype, player_id, Direction::Up, &state.constants);
-                
+
                 bullet_manager.push_bullet(bullet.clone());
 
                 state.create_caret(player.x - 0x200, player.y - 0x1000, CaretType::Shoot, Direction::Left);
@@ -135,8 +135,14 @@ impl Weapon {
             }
             Direction::Left => {
                 let yoffset = (self.level == WeaponLevel::Level3) as i32 * 0x200;
-                let mut bullet =
-                    Bullet::new(player.x - 0xc00, player.y + yoffset, btype, player_id, Direction::Left, &state.constants);
+                let mut bullet = Bullet::new(
+                    player.x - 0xc00,
+                    player.y + yoffset,
+                    btype,
+                    player_id,
+                    Direction::Left,
+                    &state.constants,
+                );
 
                 bullet_manager.push_bullet(bullet.clone());
 
@@ -156,8 +162,14 @@ impl Weapon {
             }
             Direction::Right => {
                 let yoffset = (self.level == WeaponLevel::Level3) as i32 * 0x200;
-                let mut bullet =
-                    Bullet::new(player.x + 0xc00, player.y + yoffset, btype, player_id, Direction::Right, &state.constants);
+                let mut bullet = Bullet::new(
+                    player.x + 0xc00,
+                    player.y + yoffset,
+                    btype,
+                    player_id,
+                    Direction::Right,
+                    &state.constants,
+                );
 
                 bullet_manager.push_bullet(bullet.clone());
 

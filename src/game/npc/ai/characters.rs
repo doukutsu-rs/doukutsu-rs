@@ -90,7 +90,8 @@ impl NPC {
                     self.anim_num = 0;
                     self.anim_counter = 0;
                     self.vel_x = 0;
-                    if self.tsc_direction == 20 { // The vanilla Toroko+ cutscene has a typo'd ANP with direction 20
+                    if self.tsc_direction == 20 {
+                        // The vanilla Toroko+ cutscene has a typo'd ANP with direction 20
                         self.direction = Direction::Right;
                     }
                 }
@@ -662,7 +663,11 @@ impl NPC {
         Ok(())
     }
 
-    pub(crate) fn tick_n326_sue_itoh_human_transition(&mut self, state: &mut SharedGameState, NPCContext { npc_list, .. }: NPCContext) -> GameResult {
+    pub(crate) fn tick_n326_sue_itoh_human_transition(
+        &mut self,
+        state: &mut SharedGameState,
+        NPCContext { npc_list, .. }: NPCContext,
+    ) -> GameResult {
         match self.action_num {
             0 | 1 => {
                 if self.action_num == 0 {
