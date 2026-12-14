@@ -213,8 +213,10 @@ impl Game {
                 if loops != 0 {
                     if let Some(scene) = self.scene.get_mut() {
                         let state_ref = self.state.get_mut();
-                        scene.draw_tick(state_ref)?;
-                        for _ in 0..loops {
+                        for i in 0..loops {
+                            if i + 1 == loops {
+                                scene.draw_tick(state_ref)?;
+                            }
                             scene.tick(state_ref, ctx)?;
                         }
                     }

@@ -138,16 +138,16 @@ struct WebApp {
 }
 
 impl ApplicationHandler for WebApp {
-    fn resumed(&mut self, _event_loop: &ActiveEventLoop) {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        event_loop.set_control_flow(ControlFlow::Wait);
         let (w, h) = enforce_canvas_size(&self.window);
         self.ctx.viewport.window_size = (w, h);
         let _ = self.game.on_resize(&mut self.ctx);
         let _ = self.game.on_focus_gained(&mut self.ctx);
+        self.window.request_redraw();
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        event_loop.set_control_flow(ControlFlow::Poll);
-
         match event {
             WindowEvent::CloseRequested => {
                 self.ctx.shutdown_requested = true;
@@ -180,12 +180,6 @@ impl ApplicationHandler for WebApp {
                     return;
                 }
 
-                let (w, h) = enforce_canvas_size(&self.window);
-                if self.ctx.viewport.window_size != (w, h) {
-                    self.ctx.viewport.window_size = (w, h);
-                    let _ = self.game.on_resize(&mut self.ctx);
-                }
-
                 if !self.ctx.suspended {
                     if let Err(err) = self.game.update(&mut self.ctx) {
                         log::error!("Update error: {}", err);
@@ -194,13 +188,16 @@ impl ApplicationHandler for WebApp {
                         log::error!("Draw error: {}", err);
                     }
                 }
-                self.window.request_redraw();
             }
             _ => (),
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {}
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        if !self.ctx.shutdown_requested {
+            self.window.request_redraw();
+        }
+    }
 }
 
 impl BackendEventLoop for WebEventLoop {

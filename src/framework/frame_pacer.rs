@@ -189,7 +189,14 @@ impl FramePacer {
 
     pub fn wait_for_present(&mut self) {
         #[cfg(target_arch = "wasm32")]
-        return;
+        {
+            if !self.present_period.is_zero() {
+                let elapsed_ns = Instant::now().saturating_duration_since(self.master_anchor).as_nanos();
+                let period_ns = self.present_period.as_nanos().max(1);
+                self.present_index = ((elapsed_ns / period_ns) as u32).saturating_add(1);
+            }
+            return;
+        }
 
         if self.present_period.is_zero() {
             return;
