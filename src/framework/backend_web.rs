@@ -39,9 +39,8 @@ pub fn start_doukutsu() {
 
 fn enforce_canvas_size(window: &Window) -> (u32, u32) {
     let dpr = web_sys::window().map(|w| w.device_pixel_ratio()).unwrap_or(1.0);
-    let (target_w, target_h) = if let Some(container) = web_sys::window()
-        .and_then(|w| w.document())
-        .and_then(|d| d.get_element_by_id("game-container"))
+    let (target_w, target_h) = if let Some(container) =
+        web_sys::window().and_then(|w| w.document()).and_then(|d| d.get_element_by_id("game-container"))
     {
         let cw = container.client_width();
         let ch = container.client_height();
@@ -84,9 +83,7 @@ impl Backend for WebBackend {
             (854, 480)
         };
 
-        let attrs = Window::default_attributes()
-            .with_title("doukutsu-rs")
-            .with_inner_size(LogicalSize::new(w, h));
+        let attrs = Window::default_attributes().with_title("doukutsu-rs").with_inner_size(LogicalSize::new(w, h));
 
         #[allow(deprecated)]
         let window =

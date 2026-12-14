@@ -265,6 +265,42 @@
 			return count;
 		}
 
+		// WebAudio pull bridge for file:// compatibility
+		function startWasmAudio() {
+			if (!wasm_bindgen || !wasm_bindgen.pull_audio_samples || window._wasmAudioCtx) return;
+
+			const AudioCtx = window.AudioContext || window.webkitAudioContext;
+			const ctx = new AudioCtx({ sampleRate: 44100 });
+			ctx.resume();
+
+			if (wasm_bindgen.set_wasm_sample_rate) {
+				wasm_bindgen.set_wasm_sample_rate(ctx.sampleRate);
+			}
+
+			const processor = ctx.createScriptProcessor(2048, 0, 2);
+			processor.onaudioprocess = (e) => {
+				const left = e.outputBuffer.getChannelData(0);
+				const right = e.outputBuffer.getChannelData(1);
+				wasm_bindgen.pull_audio_samples(left, right);
+			};
+			processor.connect(ctx.destination);
+
+			window._wasmAudioCtx = ctx;
+			window._wasmAudioNode = processor;
+		}
+
+		function unlockWasmAudio() {
+			if (!window._wasmAudioCtx) {
+				startWasmAudio();
+			}
+			if (window._wasmAudioCtx && window._wasmAudioCtx.state === 'suspended') {
+				window._wasmAudioCtx.resume();
+			}
+		}
+
+		window.addEventListener('pointerdown', unlockWasmAudio, { capture: true });
+		window.addEventListener('keydown', unlockWasmAudio, { capture: true });
+
 		// Register user-selected files
 		async function loadFileList(fileEntries) {
 			dropUi.style.display = 'none';
@@ -294,6 +330,7 @@
 
 			try {
 				wasm_bindgen.start_doukutsu();
+				startWasmAudio();
 				gameStarted = true;
 				overlay.style.display = 'none';
 

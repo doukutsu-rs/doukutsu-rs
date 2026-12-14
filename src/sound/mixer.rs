@@ -1,6 +1,5 @@
-use crate::framework::filesystem::File;
 use crate::sound::ogg_playback::OggPlaybackEngine;
-use crate::sound::{InterpolationMode, PlaybackMessage, PlaybackState, PlaybackStateType, FADEOUT_DURATION};
+use crate::sound::{PlaybackMessage, PlaybackState, PlaybackStateType, FADEOUT_DURATION};
 use num_traits::clamp;
 use organya::org_playback::OrgPlaybackEngine;
 use organya::pixtone::PixTonePlayback;
@@ -69,23 +68,6 @@ impl DoukutsuMixer {
             last_fadeout: Instant::now(),
             initialized: false,
         }
-    }
-
-    pub fn set_sample_rate(&mut self, sample_rate: f32) {
-        self.sample_rate = sample_rate;
-        self.org_engine.set_sample_rate((sample_rate / self.speed) as usize);
-        self.ogg_engine.set_sample_rate((sample_rate / self.speed) as usize);
-
-        let buf_size = sample_rate as usize * 10 / 1000;
-        self.bgm_buf.resize(buf_size * 2, 0x8000);
-        self.pxt_buf.resize(buf_size, 0x8000);
-        self.bgm_index = 0;
-        self.pxt_index = 0;
-        self.samples = 0;
-    }
-
-    pub fn set_channels(&mut self, channels: u16) {
-        self.channels = channels;
     }
 
     pub fn mix(&mut self, data: &mut [f32]) {

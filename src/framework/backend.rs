@@ -1,12 +1,3 @@
-use serde::{Deserialize, Serialize};
-use std::any::Any;
-use std::cell::RefMut;
-use std::pin::Pin;
-use std::rc::Rc;
-
-#[cfg(feature = "imgui")]
-use serde::{Deserialize, Serialize};
-
 use super::clipboard::ClipboardContext;
 use super::context::Context;
 use super::error::GameResult;
@@ -18,6 +9,11 @@ use crate::framework::render::effect::BackendEffect;
 use crate::framework::render::vertex::VertexDeclaration;
 use crate::game::shared_game_state::WindowMode;
 use crate::game::Game;
+use serde::{Deserialize, Serialize};
+use std::any::Any;
+use std::cell::RefMut;
+use std::pin::Pin;
+use std::rc::Rc;
 
 #[repr(C)]
 #[derive(Copy, Clone)]

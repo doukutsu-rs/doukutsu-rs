@@ -86,7 +86,7 @@ impl GlutinEventLoop {
                 None => (),
             }
         }
-		
+
         // Inside GlutinEventLoop::get_context:
         let (init_w, init_h) = if ctx.window.size.0 > 0.0 && ctx.window.size.1 > 0.0 {
             (ctx.window.size.0 as f64, ctx.window.size.1 as f64)

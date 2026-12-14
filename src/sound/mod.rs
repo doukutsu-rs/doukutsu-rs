@@ -3,23 +3,17 @@ use std::io::{BufRead, BufReader, Lines};
 use std::str::FromStr;
 use std::sync::mpsc;
 use std::sync::mpsc::{Receiver, Sender};
-use web_time::Instant;
-
-use num_traits::clamp;
 
 use crate::engine_constants::EngineConstants;
 use crate::framework::context::Context;
-use crate::framework::error::GameError::{AudioError, InvalidValue};
+use crate::framework::error::GameError::InvalidValue;
 use crate::framework::error::{GameError, GameResult};
 use crate::framework::filesystem;
 use crate::framework::filesystem::File;
 use crate::game::settings::Settings;
-#[cfg(feature = "ogg-playback")]
-use crate::sound::ogg_playback::{OggPlaybackEngine, SavedOggPlaybackState};
-use organya::org_playback::{OrgPlaybackEngine, SavedOrganyaPlaybackState};
-use organya::organya::Song;
+use organya::org_playback::SavedOrganyaPlaybackState;
 pub use organya::pixtone;
-use organya::pixtone::{PixToneParameters, PixTonePlayback};
+use organya::pixtone::PixToneParameters;
 use organya::wave_bank::SoundBank;
 pub use organya::InterpolationMode;
 
@@ -88,7 +82,6 @@ pub struct SoundManager {
     prev_song_id: usize,
     current_song_id: usize,
     no_audio: bool,
-    load_failed: bool,
 }
 
 impl SoundManager {
@@ -105,7 +98,6 @@ impl SoundManager {
                 prev_song_id: 0,
                 current_song_id: 0,
                 no_audio: true,
-                load_failed: false,
             });
         }
 
@@ -121,9 +113,16 @@ impl SoundManager {
             prev_song_id: 0,
             current_song_id: 0,
             no_audio: false,
-            load_failed: false,
         };
 
+        #[cfg(target_arch = "wasm32")]
+        if let Some(rx) = sound_manager.rx.take() {
+            let mixer = crate::sound::mixer::DoukutsuMixer::new(rx, bnk.clone(), 44100.0, 2);
+            wasm_audio::set_mixer(mixer);
+            sound_manager.no_audio = false;
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(audio) = &mut ctx.audio {
             sound_manager.attach_audio(audio);
         }
@@ -152,6 +151,14 @@ impl SoundManager {
         self.tx = tx;
         self.rx = Some(rx);
 
+        #[cfg(target_arch = "wasm32")]
+        if let (Some(rx), Some(bnk)) = (self.rx.take(), self.soundbank.clone()) {
+            let mixer = crate::sound::mixer::DoukutsuMixer::new(rx, bnk, 44100.0, 2);
+            wasm_audio::set_mixer(mixer);
+            self.no_audio = false;
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
         if let Some(audio) = &mut ctx.audio {
             self.attach_audio(audio);
         }
@@ -530,5 +537,39 @@ impl SoundManager {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod wasm_audio {
+    use crate::sound::mixer::DoukutsuMixer;
+    use std::cell::RefCell;
+    use wasm_bindgen::prelude::*;
+
+    thread_local! {
+        static WASM_MIXER: RefCell<Option<DoukutsuMixer>> = RefCell::new(None);
+    }
+
+    pub fn set_mixer(mixer: DoukutsuMixer) {
+        WASM_MIXER.with(|m| {
+            *m.borrow_mut() = Some(mixer);
+        });
+    }
+
+    #[wasm_bindgen]
+    pub fn pull_audio_samples(left: &mut [f32], right: &mut [f32]) {
+        let frames = left.len().min(right.len());
+        let mut interleaved = vec![0.0f32; frames * 2];
+
+        WASM_MIXER.with(|m| {
+            if let Some(ref mut mixer) = *m.borrow_mut() {
+                mixer.mix(&mut interleaved);
+            }
+        });
+
+        for i in 0..frames {
+            left[i] = interleaved[i * 2];
+            right[i] = interleaved[i * 2 + 1];
+        }
     }
 }

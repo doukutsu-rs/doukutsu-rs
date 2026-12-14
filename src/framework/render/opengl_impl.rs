@@ -574,7 +574,7 @@ impl OpenGLRenderer {
                 let mut context = unsafe { glow::Context::from_loader_function(|ptr| platform.get_proc_address(ptr)) };
                 {
                     let glow::Version { major, minor, is_embedded, vendor_info, .. } = context.version();
-                    let emb = if is_embedded { " ES" } else { "" };
+                    let emb = if *is_embedded { " ES" } else { "" };
                     log::info!("OpenGL{emb} version {major}.{minor} ({vendor_info})");
                 }
                 OpenGLRenderer::enable_debug_output(&mut context);

@@ -695,7 +695,7 @@ impl SettingsMenu {
         );
 
         self.behavior.push_entry(
-            BehaviorMenuEntry::HudShockOff, 
+            BehaviorMenuEntry::HudShockOff,
             MenuEntry::Toggle(
                 state.loc.t("menus.options_menu.behavior_menu.hud_shock_off").to_owned(),
                 state.settings.hud_shock_off,
