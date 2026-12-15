@@ -195,20 +195,21 @@ impl Game {
                 };
                 self.pacer.set_tick_delta(Duration::from_nanos(effective_delta_ns));
 
-                // VRR: advance against the upcoming-present deadline to keep tick/present
-                // clocks phase-locked (no 0/2 staircasing).
                 let target = {
                     let s = self.state.get_mut();
+                    let now = Instant::now();
                     match s.settings.vsync_mode {
                         VSyncMode::VRRTickSync1x
                         | VSyncMode::VRRTickSync2x
                         | VSyncMode::VRRTickSync3x
-                        | VSyncMode::VRRTickSyncAuto => self.pacer.next_present_instant(),
-                        _ => Instant::now(),
+                        | VSyncMode::VRRTickSyncAuto => now.max(self.pacer.next_present_instant()),
+                        _ => now,
                     }
                 };
+
                 let loops = self.pacer.advance_ticks_until(target);
                 self.loops = loops;
+
                 if loops != 0 {
                     if let Some(scene) = self.scene.get_mut() {
                         let state_ref = self.state.get_mut();
@@ -257,14 +258,14 @@ impl Game {
             _ => {
                 graphics::set_swap_mode(ctx, SwapMode::Adaptive)?;
 
-                let base_delta_ns = self.state.get_mut().settings.timing_mode.get_delta() as u64;
+                let tick_delta_ns = self.pacer.tick_delta().as_nanos().min(u64::MAX as u128) as u64;
 
                 let divisor: u32 = match vsync_mode {
                     VSyncMode::VRRTickSync1x => 1,
                     VSyncMode::VRRTickSync2x => 2,
                     VSyncMode::VRRTickSync3x => 3,
-                    VSyncMode::VRRTickSyncAuto if base_delta_ns > 0 => {
-                        let tick_hz = 1.0e9 / base_delta_ns as f64;
+                    VSyncMode::VRRTickSyncAuto if tick_delta_ns > 0 => {
+                        let tick_hz = 1.0e9 / tick_delta_ns as f64;
                         let mon_hz = ctx
                             .viewport
                             .refresh_rate_mhz
@@ -278,14 +279,33 @@ impl Game {
                                 }
                             })
                             .unwrap_or(tick_hz);
-                        ((mon_hz / tick_hz).floor() as u32).max(1)
+
+                        // Snap to a nearby integer multiple, eg. 239.97 Hz on a 60 Hz tick should pick 4, not 3.
+                        let ratio = mon_hz / tick_hz;
+                        let snapped = if (ratio.round() - ratio).abs() < 0.1 { 
+                            ratio.round() 
+                        } else {
+                            ratio.floor() 
+                        };
+                        (snapped as u32).max(1)
                     }
                     _ => 1,
                 };
 
-                if base_delta_ns > 0 {
-                    let period = Duration::from_nanos((base_delta_ns / divisor as u64).max(1));
-                    self.pacer.set_present_period(period);
+                if tick_delta_ns > 0 {
+                    let scheduled_period_ns = (tick_delta_ns / divisor as u64).max(1);
+                    let monitor_period_ns = ctx
+                        .viewport
+                        .refresh_rate_mhz
+                        .filter(|m| *m > 0)
+                        .map(|m| 1_000_000_000_000u64 / m as u64);
+
+                    let period_ns = match monitor_period_ns {
+                        Some(m) => scheduled_period_ns.max(m),
+                        None => scheduled_period_ns,
+                    };
+
+                    self.pacer.set_present_period(Duration::from_nanos(period_ns));
                     self.pacer.wait_for_present();
                 }
             }

@@ -163,14 +163,14 @@ impl Fps {
     }
 
     pub fn act(&mut self, state: &mut SharedGameState, ctx: &mut Context, time: u128) -> GameResult {
+        self.frame_count = self.frame_count.saturating_add(1);
+
         if time - self.last_capture > 1000000000 {
             self.fps = self.frame_count;
             self.frame_count = 0;
             self.tps = self.tick_count;
             self.tick_count = 0;
             self.last_capture = time;
-        } else {
-            self.frame_count = self.frame_count.saturating_add(1);
         }
 
         if self.should_draw {
