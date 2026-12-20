@@ -800,7 +800,10 @@ impl BackendEventLoop for SDL2EventLoop {
     }
 
     fn new_audio(&self) -> GameResult<Box<dyn BackendAudio>> {
-        crate::framework::sound::cpal_impl::new_audio()
+        #[cfg(target_os = "haiku")]
+        { crate::framework::sound::sdl_impl::new_audio() }
+        #[cfg(not(target_os = "haiku"))]
+        { crate::framework::sound::cpal_impl::new_audio() }
     }
 
     fn create_clipboard(&self) -> Option<ClipboardContext> {
