@@ -111,9 +111,14 @@ winres = "0.1"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"
 
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "haiku")))'.dependencies]
 sdl2 = { git = "https://github.com/doukutsu-rs/rust-sdl2.git", rev = "244ae85833cff4f97ab4b58331741be20e422bd7", optional = true, features = ["unsafe_textures", "bundled", "static-link"] }
 sdl2-sys = { git = "https://github.com/doukutsu-rs/rust-sdl2.git", rev = "244ae85833cff4f97ab4b58331741be20e422bd7", optional = true, features = ["bundled", "static-link"] }
+
+# Haiku: link against the system SDL2 from HaikuDepot instead of building the bundled one.
+[target.'cfg(target_os = "haiku")'.dependencies]
+sdl2 = { git = "https://github.com/doukutsu-rs/rust-sdl2.git", rev = "244ae85833cff4f97ab4b58331741be20e422bd7", optional = true, features = ["unsafe_textures"] }
+sdl2-sys = { git = "https://github.com/doukutsu-rs/rust-sdl2.git", rev = "244ae85833cff4f97ab4b58331741be20e422bd7", optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ndk = "0.7"
