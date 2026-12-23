@@ -496,6 +496,12 @@ impl Settings {
             default_controller_axis_sensitivity()
         }
     }
+
+    /// Checks if the gamepad is used by a player that has rumble enabled.
+    pub fn is_gamepad_rumble_enabled(&self, id: u32) -> bool {
+        (self.player1_rumble && self.player1_controller_type == ControllerType::Gamepad(id))
+            || (self.player2_rumble && self.player2_controller_type == ControllerType::Gamepad(id))
+    }
 }
 
 impl Default for Settings {

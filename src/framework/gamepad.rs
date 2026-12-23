@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::framework::backend::BackendGamepad;
 use crate::framework::error::GameResult;
+use crate::game::settings::Settings;
 use crate::game::shared_game_state::SharedGameState;
 use crate::{common::Rect, engine_constants::EngineConstants, framework::context::Context};
 
@@ -214,8 +215,8 @@ impl GamepadData {
         self.controller_type.get_name().to_owned()
     }
 
-    pub fn set_rumble(&mut self, state: &SharedGameState, low_freq: u16, hi_freq: u16, ticks: u32) -> GameResult {
-        let duration_ms = (ticks as f32 / state.settings.timing_mode.get_tps() as f32 * 1000.0) as u32;
+    pub fn set_rumble(&mut self, settings: &Settings, low_freq: u16, hi_freq: u16, ticks: u32) -> GameResult {
+        let duration_ms = (ticks as f32 / settings.timing_mode.get_tps() as f32 * 1000.0) as u32;
         self.controller.set_rumble(low_freq, hi_freq, duration_ms)
     }
 }
@@ -369,7 +370,7 @@ impl GamepadContext {
         ticks: u32,
     ) -> GameResult {
         if let Some(gamepad) = self.get_gamepad_by_index_mut(gamepad_index as usize) {
-            gamepad.set_rumble(state, low_freq, hi_freq, ticks)?;
+            gamepad.set_rumble(&state.settings, low_freq, hi_freq, ticks)?;
         }
 
         Ok(())
@@ -377,13 +378,15 @@ impl GamepadContext {
 
     pub(crate) fn set_rumble_all(
         &mut self,
-        state: &SharedGameState,
+        settings: &Settings,
         low_freq: u16,
         hi_freq: u16,
         ticks: u32,
     ) -> GameResult {
-        for gamepad in self.gamepads.iter_mut() {
-            gamepad.set_rumble(state, low_freq, hi_freq, ticks)?;
+        for (index, gamepad) in self.gamepads.iter_mut().enumerate() {
+            if settings.is_gamepad_rumble_enabled(index as u32) {
+                gamepad.set_rumble(settings, low_freq, hi_freq, ticks)?;
+            }
         }
 
         Ok(())
@@ -454,7 +457,7 @@ pub fn set_rumble_all(
     hi_freq: u16,
     ticks: u32,
 ) -> GameResult {
-    ctx.gamepad_context.set_rumble_all(state, low_freq, hi_freq, ticks)
+    ctx.gamepad_context.set_rumble_all(&state.settings, low_freq, hi_freq, ticks)
 }
 
 pub fn set_quake_rumble(ctx: &mut Context, state: &SharedGameState, gamepad_index: u32, ticks: u32) -> GameResult {
@@ -476,4 +479,61 @@ pub fn set_super_quake_rumble(
 
 pub fn set_super_quake_rumble_all(ctx: &mut Context, state: &SharedGameState, ticks: u32) -> GameResult {
     set_rumble_all(ctx, state, SUPER_QUAKE_RUMBLE_LOW_FREQ, SUPER_QUAKE_RUMBLE_LOW_FREQ, ticks)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::game::settings::ControllerType;
+
+    struct FakeGamepad {
+        id: u32,
+        rumbled: Rc<RefCell<Vec<u32>>>,
+    }
+
+    impl BackendGamepad for FakeGamepad {
+        fn set_rumble(&mut self, _low_freq: u16, _high_freq: u16, _duration_ms: u32) -> GameResult {
+            self.rumbled.borrow_mut().push(self.id);
+            Ok(())
+        }
+
+        fn instance_id(&self) -> u32 {
+            self.id
+        }
+    }
+
+    /// Connects three gamepads and returns instance IDs of the ones that receive a global rumble.
+    fn rumble_all(player1: (ControllerType, bool), player2: (ControllerType, bool)) -> Vec<u32> {
+        let mut settings = Settings::default();
+        (settings.player1_controller_type, settings.player1_rumble) = player1;
+        (settings.player2_controller_type, settings.player2_rumble) = player2;
+
+        let rumbled = Rc::new(RefCell::new(Vec::new()));
+        let mut gamepads = GamepadContext::new();
+        for id in [10, 11, 12] {
+            gamepads.add_gamepad(Box::new(FakeGamepad { id, rumbled: rumbled.clone() }), 0.0);
+        }
+        gamepads.set_rumble_all(&settings, QUAKE_RUMBLE_LOW_FREQ, QUAKE_RUMBLE_HI_FREQ, 10).unwrap();
+
+        rumbled.take()
+    }
+
+    #[test]
+    fn rumble_all_respects_player_settings() {
+        use ControllerType::{Gamepad, Keyboard};
+
+        assert_eq!(rumble_all((Gamepad(0), true), (Gamepad(1), true)), [10, 11]);
+        assert_eq!(rumble_all((Gamepad(0), false), (Gamepad(1), true)), [11]);
+        assert_eq!(rumble_all((Gamepad(0), true), (Gamepad(1), false)), [10]);
+        assert_eq!(rumble_all((Gamepad(0), false), (Gamepad(1), false)), [0; 0]);
+
+        // gamepad shared by both players
+        assert_eq!(rumble_all((Gamepad(0), true), (Gamepad(0), false)), [10]);
+
+        // gamepads not used by any player
+        assert_eq!(rumble_all((Keyboard, true), (Keyboard, true)), [0; 0]);
+    }
 }
