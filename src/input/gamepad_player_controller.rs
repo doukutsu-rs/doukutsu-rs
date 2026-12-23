@@ -92,6 +92,12 @@ impl PlayerController for GamepadController {
         self.state.set_menu_ok(gamepad::is_active(ctx, self.gamepad_id, &button_map.menu_ok));
         self.state.set_menu_back(gamepad::is_active(ctx, self.gamepad_id, &button_map.menu_back));
 
+        // The setting can be changed from the pause menu, while this controller is in use.
+        self.rumble_enabled = match self.target {
+            TargetPlayer::Player1 => state.settings.player1_rumble,
+            TargetPlayer::Player2 => state.settings.player2_rumble,
+        };
+
         if let Some(rumble_data) = &self.rumble_state {
             gamepad::set_rumble(
                 ctx,
