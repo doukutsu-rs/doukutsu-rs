@@ -9,7 +9,9 @@ use crate::framework::filesystem;
 use crate::framework::keyboard::ScanCode;
 use crate::framework::vfs::OpenOptions;
 use crate::game::frame::Frame;
+use crate::game::settings::ControllerType;
 use crate::game::shared_game_state::{ReplayKind, ReplayState, SharedGameState};
+use crate::input::gamepad_player_controller::GamepadController;
 use crate::input::replay_player_controller::{KeyState, ReplayController};
 use crate::game::player::Player;
 use crate::graphics::font::Font;
@@ -23,6 +25,7 @@ pub struct Replay {
     pub controller: ReplayController,
     tick: usize,
     resume_tick: usize,
+    gamepad_pause_held: bool,
     is_active: bool,
 }
 
@@ -36,6 +39,7 @@ impl Replay {
             controller: ReplayController::new(),
             tick: 0,
             resume_tick: 0,
+            gamepad_pause_held: false,
             is_active: false,
         }
     }
@@ -139,8 +143,16 @@ impl GameEntity<(&mut Context, &mut Player)> for Replay {
                 self.keylist.push(inputs);
             }
             ReplayState::Playback(_) => {
-                let pause = ctx.keyboard_context.is_key_pressed(ScanCode::Escape) && (self.tick - self.resume_tick > 3);
+                let gamepad_pause = match state.settings.player1_controller_type {
+                    ControllerType::Gamepad(index) => GamepadController::pause_pressed(ctx, index),
+                    ControllerType::Keyboard => false,
+                };
+                // Track Start during the resume guard too, so holding it can't reopen the menu.
+                let gamepad_trigger = gamepad_pause && !self.gamepad_pause_held;
+                self.gamepad_pause_held = gamepad_pause;
 
+                let pause = (ctx.keyboard_context.is_key_pressed(ScanCode::Escape) || gamepad_trigger)
+                    && self.tick - self.resume_tick > 3;
                 let next_input = if pause { 1 << 10 } else { *self.keylist.get(self.tick).unwrap_or(&0) };
 
                 self.controller.state = KeyState(next_input);
@@ -184,5 +196,73 @@ impl GameEntity<(&mut Context, &mut Player)> for Replay {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::builtin_fs::BuiltinFS;
+    use crate::framework::backend::BackendGamepad;
+    use crate::framework::gamepad::Button;
+    use crate::game::settings::ControllerType;
+
+    struct FakeGamepad(u32);
+
+    impl BackendGamepad for FakeGamepad {
+        fn instance_id(&self) -> u32 {
+            self.0
+        }
+
+        fn set_rumble(&mut self, _low_freq: u16, _high_freq: u16, _duration_ms: u32) -> GameResult {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn playback_pauses_with_configured_gamepad() {
+        let mut ctx = Context::new();
+        ctx.headless = true;
+        filesystem::mount_vfs(&mut ctx, Box::new(BuiltinFS::new()));
+        ctx.gamepad_context.add_gamepad(Box::new(FakeGamepad(10)), 0.0);
+        ctx.gamepad_context.add_gamepad(Box::new(FakeGamepad(11)), 0.0);
+
+        let mut state = SharedGameState::new(&mut ctx).unwrap();
+        state.settings.player1_controller_type = ControllerType::Gamepad(1);
+        state.replay_state = ReplayState::Playback(ReplayKind::Last);
+        let mut player = Player::new(&mut state, &mut ctx);
+        let mut replay = Replay::new();
+        replay.keylist = vec![0; 16];
+
+        let mut tick = |ctx: &mut Context| {
+            replay.tick(&mut state, (ctx, &mut player)).unwrap();
+            player.controller.update_trigger();
+            (player.controller.trigger_menu_pause(), replay.tick)
+        };
+
+        ctx.gamepad_context.set_button(11, Button::Start, true);
+        for i in 1..=4 {
+            assert_eq!(tick(&mut ctx), (false, i));
+        }
+        ctx.gamepad_context.set_button(11, Button::Start, false);
+        ctx.gamepad_context.set_button(10, Button::Start, true);
+        assert_eq!(tick(&mut ctx), (false, 5));
+        ctx.gamepad_context.set_button(11, Button::Start, true);
+        assert_eq!(tick(&mut ctx), (true, 5));
+
+        // Holding Start through resume must not pause again when the guard expires.
+        for i in 6..=10 {
+            assert_eq!(tick(&mut ctx), (false, i));
+        }
+        ctx.gamepad_context.set_button(11, Button::Start, false);
+        assert_eq!(tick(&mut ctx), (false, 11));
+        ctx.gamepad_context.set_button(11, Button::Start, true);
+        assert_eq!(tick(&mut ctx), (true, 11));
+
+        ctx.keyboard_context.set_key(ScanCode::Escape, true);
+        for i in 12..=15 {
+            assert_eq!(tick(&mut ctx), (false, i));
+        }
+        assert_eq!(tick(&mut ctx), (true, 15));
     }
 }
