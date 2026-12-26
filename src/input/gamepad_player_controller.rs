@@ -63,10 +63,6 @@ impl GamepadController {
     pub fn set_rumble_enabled(&mut self, enabled: bool) {
         self.rumble_enabled = enabled;
     }
-
-    pub(crate) fn pause_pressed(ctx: &Context, gamepad_id: u32) -> bool {
-        gamepad::is_active(ctx, gamepad_id, &PlayerControllerInputType::ButtonInput(Button::Start))
-    }
 }
 
 impl PlayerController for GamepadController {
@@ -86,7 +82,11 @@ impl PlayerController for GamepadController {
         self.state.set_shoot(gamepad::is_active(ctx, self.gamepad_id, &button_map.shoot));
         self.state.set_next_weapon(gamepad::is_active(ctx, self.gamepad_id, &button_map.next_weapon));
         self.state.set_prev_weapon(gamepad::is_active(ctx, self.gamepad_id, &button_map.prev_weapon));
-        self.state.set_escape(Self::pause_pressed(ctx, self.gamepad_id));
+        self.state.set_escape(gamepad::is_active(
+            ctx,
+            self.gamepad_id,
+            &PlayerControllerInputType::ButtonInput(Button::Start),
+        ));
         self.state.set_skip(gamepad::is_active(ctx, self.gamepad_id, &button_map.skip));
         self.state.set_strafe(gamepad::is_active(ctx, self.gamepad_id, &button_map.strafe));
         self.state.set_menu_ok(gamepad::is_active(ctx, self.gamepad_id, &button_map.menu_ok));
