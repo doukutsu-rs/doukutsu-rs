@@ -52,7 +52,7 @@
 
   async function loadAsset(path, size) {
     const encoded = path.split('/').map(encodeURIComponent).join('/');
-    const [primary, mirror] = bases; // there's no mirror for your own assets
+    const [primary, mirror] = bases; // if you use your own assets, you cant download them from a mirror
     const key = primary + encoded;
     try {
       const hit = cache && await cache.match(key);
@@ -168,7 +168,7 @@
     return out;
   }
 
-  // Profile*.dat left on this origin by something else (another port, IDBFS, a manual import).
+  // Profile*.dat left on this origin by something else (usually a manual import).
   async function scanExternal() {
     const out = new Map();
     const add = (path, data) => {
@@ -205,7 +205,6 @@
     return out;
   }
 
-  // Newest record per file across IndexedDB and localStorage then foreign saves
   async function readStore() {
     const merged = await readIndexed();
     for (const [name, record] of readLocal()) {
