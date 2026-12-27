@@ -64,6 +64,9 @@ pub struct SDL2Backend {
 impl SDL2Backend {
     pub fn new(window_params: WindowParams) -> GameResult<Box<dyn Backend>> {
         sdl2::hint::set("SDL_JOYSTICK_THREAD", "1");
+        // only have input when canvas is focused
+        #[cfg(target_os = "emscripten")]
+        sdl2::hint::set("SDL_EMSCRIPTEN_KEYBOARD_ELEMENT", "#canvas");
 
         let context = sdl2::init().map_err(GameError::WindowError)?;
 
@@ -175,22 +178,29 @@ impl SDL2EventLoop {
         let mut controller_mappings = filesystem::open(ctx, "/builtin/gamecontrollerdb.txt")?;
         game_controller.load_mappings_from_read(&mut controller_mappings).unwrap();
 
-        let mut win_builder =
-            video.window("Cave Story (doukutsu-rs)", ctx.window.size_hint.0 as _, ctx.window.size_hint.1 as _);
+        // scale the canvas with CSS because 720p is tiny on HiDPI monitors
+        #[cfg(target_os = "emscripten")]
+        let (win_w, win_h): (u32, u32) = (1280, 720);
+        #[cfg(not(target_os = "emscripten"))]
+        let (win_w, win_h): (u32, u32) = (ctx.window.size_hint.0 as _, ctx.window.size_hint.1 as _);
+
+        let mut win_builder = video.window("Cave Story (doukutsu-rs)", win_w, win_h);
         win_builder.position_centered();
+        #[cfg(not(target_os = "emscripten"))]
         win_builder.allow_highdpi();
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "android", target_os = "emscripten")))]
         win_builder.resizable();
 
-        if ctx.window.mode.is_fullscreen() {
+        if cfg!(not(target_os = "emscripten")) && ctx.window.mode.is_fullscreen() {
             win_builder.fullscreen_desktop();
         }
 
         #[cfg(feature = "render-opengl")]
         win_builder.opengl();
 
+        #[allow(unused_mut)]
         let mut window = win_builder.build().map_err(|e| GameError::WindowError(e.to_string()))?;
-        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android", target_os = "horizon", target_os = "emscripten")))]
         {
             let mut file = filesystem::open(&ctx, "/builtin/icon.bmp").unwrap();
             let mut buf: Vec<u8> = Vec::new();
@@ -327,6 +337,10 @@ impl SDL2EventLoop {
     }
 
     fn fullscreen_update(&self, ctx: &mut Context, game: &mut Game) {
+        if cfg!(target_os = "emscripten") {
+            return;
+        }
+
         let mut refs = self.refs.borrow_mut();
         let window = refs.window.window_mut();
         let requested_fullscreen_type = ctx.window.mode.get_sdl2_fullscreen_type();
@@ -594,6 +608,10 @@ impl crate::framework::render::opengl_impl::GLPlatformFunctions for SDL2GLPlatfo
     }
 
     fn set_swap_mode(&self, mode: SwapMode) {
+        if cfg!(target_os = "emscripten") {
+            return;
+        }
+
         match mode {
             SwapMode::Immediate => unsafe {
                 sdl2_sys::SDL_GL_SetSwapInterval(0);
@@ -683,8 +701,10 @@ impl SDL2EventLoop {
     }
 }
 
-impl BackendEventLoop for SDL2EventLoop {
-    fn run(&mut self, mut game: Pin<Box<Game>>, mut ctx: Pin<Box<Context>>) {
+impl SDL2EventLoop {
+    /// runs a single iteration of the main loop then returns false once the game should exit.
+    /// Changed so that the loop tells the browser that its allowed to draw the picture and take input now. without the change the game would be unplayable atleast on WASM
+    fn tick(&mut self, game: &mut Pin<Box<Game>>, ctx: &mut Pin<Box<Context>>) -> bool {
         macro_rules! handle_err {
             (
                 $result:expr
@@ -693,11 +713,82 @@ impl BackendEventLoop for SDL2EventLoop {
             };
         }
 
+        for event in self.event_pump.poll_iter() {
+            Self::handle_event(event, ctx, game, &self.refs);
+        }
+
+        if let Some(active) = ctx.input.consume_text_input_change() {
+            let refs = self.refs.borrow();
+            let ti = refs.video.text_input();
+            if active {
+                ti.start();
+            } else {
+                ti.stop();
+            }
+        }
+
+        self.fullscreen_update(ctx, game);
+
+        if ctx.shutdown_requested {
+            log::info!("Shutting down...");
+            return false;
+        }
+
+        if ctx.suspended {
+            // The browser must never be blocked; just skip the frame there.
+            #[cfg(not(target_os = "emscripten"))]
+            if let Some(event) = self.event_pump.wait_event_timeout(1) {
+                Self::handle_event(event, ctx, game, &self.refs);
+            }
+            return true;
+        }
+
+        #[cfg(target_os = "android")]
+        {
+            match get_insets() {
+                Ok(insets) => {
+                    if ctx.viewport.raw_insets != insets {
+                        ctx.viewport.raw_insets = insets;
+                        ctx.viewport.recompute();
+                    }
+                }
+                Err(e) => {
+                    log::error!("Failed to update insets: {}", e);
+                }
+            }
+        }
+
+        if let Some(requested) = ctx.pending_window_resize.take() {
+            let resized = if cfg!(target_os = "emscripten") {
+                false
+            } else {
+                let mut refs = self.refs.borrow_mut();
+                let window = refs.window.window_mut();
+                if window.fullscreen_state() == FullscreenType::Off {
+                    let _ = window.set_size(requested.0.max(1), requested.1.max(1));
+                    true
+                } else {
+                    false
+                }
+            };
+            if resized {
+                Self::refresh_viewport_metrics(ctx, game, &self.refs);
+            }
+        }
+
+        handle_err!(game.update(ctx));
+        handle_err!(game.draw(ctx));
+        true
+    }
+}
+
+impl BackendEventLoop for SDL2EventLoop {
+    fn run(&mut self, mut game: Pin<Box<Game>>, mut ctx: Pin<Box<Context>>) {
         const IS_MOBILE: bool = cfg!(any(target_os = "android", target_os = "ios"));
         const IS_CONSOLE: bool = cfg!(any(target_os = "horizon"));
 
         // SDL has no API for this so we need to guess :)
-        ctx.flags.set_supports_windowed_fullscreen(!IS_MOBILE && !IS_CONSOLE);
+        ctx.flags.set_supports_windowed_fullscreen(!IS_MOBILE && !IS_CONSOLE && cfg!(not(target_os = "emscripten")));
         // TODO: detect platforms without a touch screen (e.g. Android TV).
         // Maybe call `SDL_GetNumTouchDevices` directly from `sdl2_sys`?
         ctx.flags.set_has_touch_screen(IS_MOBILE);
@@ -710,72 +801,32 @@ impl BackendEventLoop for SDL2EventLoop {
 
         Self::refresh_viewport_metrics(&mut ctx, &mut game, &self.refs);
 
-        loop {
-            for event in self.event_pump.poll_iter() {
-                Self::handle_event(event, &mut ctx, &mut game, &self.refs);
+        #[cfg(target_os = "emscripten")]
+        {
+            use crate::framework::web;
+
+            struct LoopState {
+                event_loop: *mut SDL2EventLoop,
+                game: Pin<Box<Game>>,
+                ctx: Pin<Box<Context>>,
             }
 
-            if let Some(active) = ctx.input.consume_text_input_change() {
-                let refs = self.refs.borrow();
-                let ti = refs.video.text_input();
-                if active {
-                    ti.start();
-                } else {
-                    ti.stop();
+            unsafe extern "C" fn step(arg: *mut c_void) {
+                let state = &mut *(arg as *mut LoopState);
+                if !(*state.event_loop).tick(&mut state.game, &mut state.ctx) {
+                    web::emscripten_cancel_main_loop();
+                    web::exit();
                 }
             }
 
-            self.fullscreen_update(&mut ctx, &mut game);
-
-            if ctx.shutdown_requested {
-                log::info!("Shutting down...");
-                break;
-            }
-
-            {
-                if ctx.suspended {
-                    let event = self.event_pump.wait_event_timeout(1);
-                    if let Some(event) = event {
-                        Self::handle_event(event, &mut ctx, &mut game, &self.refs);
-                    }
-                    continue;
-                }
-            }
-
-            #[cfg(target_os = "android")]
-            {
-                match get_insets() {
-                    Ok(insets) => {
-                        if ctx.viewport.raw_insets != insets {
-                            ctx.viewport.raw_insets = insets;
-                            ctx.viewport.recompute();
-                        }
-                    }
-                    Err(e) => {
-                        log::error!("Failed to update insets: {}", e);
-                    }
-                }
-            }
-
-            if let Some(requested) = ctx.pending_window_resize.take() {
-                let resized = {
-                    let mut refs = self.refs.borrow_mut();
-                    let window = refs.window.window_mut();
-                    if window.fullscreen_state() == FullscreenType::Off {
-                        let _ = window.set_size(requested.0.max(1), requested.1.max(1));
-                        true
-                    } else {
-                        false
-                    }
-                };
-                if resized {
-                    Self::refresh_viewport_metrics(&mut ctx, &mut game, &self.refs);
-                }
-            }
-
-            handle_err!(game.update(&mut ctx));
-            handle_err!(game.draw(&mut ctx));
+            // Both the event loop and this state live for as long as the page does:
+            // `simulate_infinite_loop` never returns to the caller.
+            let state = Box::into_raw(Box::new(LoopState { event_loop: self as *mut _, game, ctx }));
+            unsafe { web::emscripten_set_main_loop_arg(step, state as *mut c_void, 0, 1) };
         }
+
+        #[cfg(not(target_os = "emscripten"))]
+        while self.tick(&mut game, &mut ctx) {}
     }
 
     fn new_renderer(&self) -> GameResult<Box<dyn BackendRenderer>> {
@@ -786,6 +837,7 @@ impl BackendEventLoop for SDL2EventLoop {
         #[cfg(feature = "render-opengl")]
         {
             use crate::framework::render::opengl_impl::OpenGLRenderer;
+            #[cfg(not(target_os = "emscripten"))]
             candidates.push((OpenGLRenderer::RENDERER_ID_GL, Self::try_create_opengl_desktop));
             candidates.push((OpenGLRenderer::RENDERER_ID_GLES, Self::try_create_opengl_es));
         }
@@ -800,9 +852,9 @@ impl BackendEventLoop for SDL2EventLoop {
     }
 
     fn new_audio(&self) -> GameResult<Box<dyn BackendAudio>> {
-        #[cfg(target_os = "haiku")]
+        #[cfg(any(target_os = "haiku", target_os = "emscripten"))]
         { crate::framework::sound::sdl_impl::new_audio() }
-        #[cfg(not(target_os = "haiku"))]
+        #[cfg(not(any(target_os = "haiku", target_os = "emscripten")))]
         { crate::framework::sound::cpal_impl::new_audio() }
     }
 

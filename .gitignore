@@ -60,6 +60,13 @@ ehthumbs_vista.db
 # Recycle Bin used on file shares
 $RECYCLE.BIN/
 
+# Compiled website folder
+/web/dist/
+
+# Binaryen related stuff
+/binaryen-npm/
+/binaryen/
+
 *.log
 
 3rdparty/

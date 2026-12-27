@@ -1,5 +1,6 @@
 pub mod null_impl;
+#[cfg(not(target_os = "emscripten"))]
 pub mod cpal_impl;
 pub mod mixer;
-#[cfg(target_os = "haiku")]
+#[cfg(any(target_os = "haiku", target_os = "emscripten"))]
 pub mod sdl_impl;

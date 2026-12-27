@@ -36,6 +36,10 @@ impl RangeExt for Range<u32> {
 
 impl VanillaExtractor {
     pub fn from(ctx: &mut Context, exe_name: String, data_base_dir: String) -> Option<Self> {
+        // There is no game executable to extract on the web; data is already unpacked.
+        #[cfg(target_os = "emscripten")]
+        return None;
+
         #[cfg(not(any(target_os = "android", target_os = "horizon")))]
         let mut vanilla_exe_path = env::current_dir().unwrap();
 

@@ -130,6 +130,7 @@ impl BackendFlag {
     pub const fn supports_quit(&self) -> bool {
         cfg!(not(any(
             target_os = "ios",
+            target_os = "emscripten",
             // TODO: possible/recommended with hbmenu flow, but broken
             target_os = "horizon"
         )))

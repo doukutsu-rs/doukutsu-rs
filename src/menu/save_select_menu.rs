@@ -39,6 +39,7 @@ pub enum CurrentMenu {
 pub enum SaveMenuEntry {
     Load(usize),
     New(usize),
+    Import,
     Back,
 }
 
@@ -78,6 +79,7 @@ impl Default for DeleteConfirmMenuEntry {
 pub enum LoadConfirmMenuEntry {
     Start,
     Delete,
+    Export,
     Back,
 }
 
@@ -153,6 +155,9 @@ impl SaveSelectMenu {
             }
         }
 
+        #[cfg(target_os = "emscripten")]
+        self.save_menu.push_entry(SaveMenuEntry::Import, MenuEntry::Active("Upload save".to_owned()));
+
         self.save_menu.push_entry(SaveMenuEntry::Back, MenuEntry::Active(state.loc.t("common.back").to_owned()));
 
         self.difficulty_menu.push_entry(
@@ -197,6 +202,8 @@ impl SaveSelectMenu {
             LoadConfirmMenuEntry::Delete,
             MenuEntry::Active(state.loc.t("menus.save_menu.delete_confirm").to_owned()),
         );
+        #[cfg(target_os = "emscripten")]
+        self.load_confirm.push_entry(LoadConfirmMenuEntry::Export, MenuEntry::Active("Download save".to_owned()));
         self.load_confirm
             .push_entry(LoadConfirmMenuEntry::Back, MenuEntry::Active(state.loc.t("common.back").to_owned()));
 
@@ -254,6 +261,17 @@ impl SaveSelectMenu {
         match self.current_menu {
             CurrentMenu::SaveMenu => match self.save_menu.tick(controller, state) {
                 MenuSelectionResult::Selected(SaveMenuEntry::Back, _) | MenuSelectionResult::Canceled => exit_action(),
+                #[cfg(target_os = "emscripten")]
+                MenuSelectionResult::Selected(SaveMenuEntry::Import, _) => {
+                    let mut slots = Vec::new();
+                    for slot in 1..=self.saves.len() {
+                        if let Some(path) = state.get_save_filename(slot) {
+                            let used = filesystem::user_exists(ctx, &path);
+                            slots.push((path, used));
+                        }
+                    }
+                    crate::framework::web::import_data(&slots);
+                }
                 MenuSelectionResult::Selected(SaveMenuEntry::New(slot), _) => {
                     state.save_slot = slot + 1;
 
@@ -309,6 +327,8 @@ impl SaveSelectMenu {
                         SaveMenuEntry::Load(slot) => {
                             state.sound_manager.play_sfx(17); // Player Death sfx
                             filesystem::user_delete(ctx, state.get_save_filename(slot + 1).unwrap_or(String::new()))?;
+                            #[cfg(target_os = "emscripten")]
+                            crate::framework::web::flush();
                         }
                         _ => (),
                     }
@@ -334,6 +354,12 @@ impl SaveSelectMenu {
                 MenuSelectionResult::Selected(LoadConfirmMenuEntry::Delete, _) => {
                     self.current_menu = CurrentMenu::DeleteConfirm;
                     self.delete_confirm.selected = DeleteConfirmMenuEntry::No;
+                }
+                #[cfg(target_os = "emscripten")]
+                MenuSelectionResult::Selected(LoadConfirmMenuEntry::Export, _) => {
+                    if let Some(path) = state.get_save_filename(state.save_slot) {
+                        crate::framework::web::export_data(&path);
+                    }
                 }
                 MenuSelectionResult::Selected(LoadConfirmMenuEntry::Back, _) | MenuSelectionResult::Canceled => {
                     self.current_menu = CurrentMenu::SaveMenu;

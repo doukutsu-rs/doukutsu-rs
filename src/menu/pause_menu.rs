@@ -29,6 +29,7 @@ enum PauseMenuEntry {
     DropPlayer2,
     Settings,
     Title,
+    Export,
     Quit,
 }
 
@@ -96,8 +97,13 @@ impl PauseMenu {
         );
         self.pause_menu
             .push_entry(PauseMenuEntry::Title, MenuEntry::Active(state.loc.t("menus.pause_menu.title").to_owned()));
-        self.pause_menu
-            .push_entry(PauseMenuEntry::Quit, MenuEntry::Active(state.loc.t("menus.pause_menu.quit").to_owned()));
+        if cfg!(target_os = "emscripten") {
+            self.pause_menu
+                .push_entry(PauseMenuEntry::Export, MenuEntry::Active("Download save".to_owned()));
+        } else {
+            self.pause_menu
+                .push_entry(PauseMenuEntry::Quit, MenuEntry::Active(state.loc.t("menus.pause_menu.quit").to_owned()));
+        }
 
         self.confirm_menu.push_entry(ConfirmMenuEntry::Empty, MenuEntry::Disabled(String::new()));
         self.confirm_menu.push_entry(ConfirmMenuEntry::Yes, MenuEntry::Active(state.loc.t("common.yes").to_owned()));
@@ -227,6 +233,12 @@ impl PauseMenu {
                         MenuEntry::Disabled(state.loc.t("menus.pause_menu.title_confirm").to_owned()),
                     );
                     self.current_menu = CurrentMenu::ConfirmMenu;
+                }
+                #[cfg(target_os = "emscripten")]
+                MenuSelectionResult::Selected(PauseMenuEntry::Export, _) => {
+                    if let Some(path) = state.get_save_filename(state.save_slot) {
+                        crate::framework::web::export_data(&path);
+                    }
                 }
                 MenuSelectionResult::Selected(PauseMenuEntry::Quit, _) => {
                     self.confirm_menu.set_entry(

@@ -195,8 +195,7 @@ impl TitleScene {
     }
 }
 
-static COPYRIGHT_PIXEL: &str = "2004.12  Studio Pixel";
-// Freeware
+static COPYRIGHT_PIXEL: &str = "2004.12  Studio Pixel"; // Freeware
 static COPYRIGHT_NICALIS: &str = "@2022 NICALIS INC."; // Nicalis font uses @ for copyright
 
 impl Scene for TitleScene {
@@ -234,8 +233,11 @@ impl Scene for TitleScene {
             );
         }
 
-        self.main_menu
-            .push_entry(MainMenuEntry::Quit, MenuEntry::Active(state.loc.t("menus.main_menu.quit").to_owned()));
+        // Remove quit for browser, because tabs cant close themselves, only the player can do that
+        if cfg!(not(target_os = "emscripten")) {
+            self.main_menu
+                .push_entry(MainMenuEntry::Quit, MenuEntry::Active(state.loc.t("menus.main_menu.quit").to_owned()));
+        }
 
         self.settings_menu.init(state, ctx)?;
 
