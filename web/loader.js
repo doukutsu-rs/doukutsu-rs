@@ -277,7 +277,7 @@
     pressed.clear();
     $('import-error').textContent = '';
     $('slot').replaceChildren(...slots.map(([name, used], i) =>
-      new Option(`Slot ${i + 1} (${used ? 'in use, will be replaced' : 'empty'})`, name)));
+      new Option(`Slot ${i + 1} (${used ? 'in use, will be replaced if you select this option' : 'empty'})`, name)));
     const free = slots.findIndex(([, used]) => !used);
     $('slot').selectedIndex = Math.max(free, 0);
     if (!$('import-dialog').open) $('import-dialog').showModal();
