@@ -36,7 +36,7 @@ impl RangeExt for Range<u32> {
 
 impl VanillaExtractor {
     pub fn from(ctx: &mut Context, exe_name: String, data_base_dir: String) -> Option<Self> {
-        // There is no game executable to extract on the web; data is already unpacked.
+        // No executable for web
         #[cfg(target_os = "emscripten")]
         return None;
 
@@ -230,7 +230,7 @@ impl VanillaExtractor {
         let section = parser.section_headers.by_rva(offset - parser.image_base)?;
         let offset_inside_range = offset.checked_sub(section.VirtualAddress + parser.image_base)?;
         let range = section.file_range();
-        
+
         let data_start = range.start + offset_inside_range;
         let data_end = data_start + VANILLA_STAGE_TABLE_SIZE;
         Some(data_start..data_end)

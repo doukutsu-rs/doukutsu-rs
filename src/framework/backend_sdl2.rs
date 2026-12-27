@@ -735,7 +735,6 @@ impl SDL2EventLoop {
         }
 
         if ctx.suspended {
-            // The browser must never be blocked; just skip the frame there.
             #[cfg(not(target_os = "emscripten"))]
             if let Some(event) = self.event_pump.wait_event_timeout(1) {
                 Self::handle_event(event, ctx, game, &self.refs);
