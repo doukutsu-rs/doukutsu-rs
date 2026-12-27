@@ -25,7 +25,7 @@ pub struct Replay {
     pub controller: ReplayController,
     tick: usize,
     resume_tick: usize,
-    gamepad_pause_held: bool,
+    is_pause_held: bool,
     is_active: bool,
 }
 
@@ -39,7 +39,7 @@ impl Replay {
             controller: ReplayController::new(),
             tick: 0,
             resume_tick: 0,
-            gamepad_pause_held: false,
+            is_pause_held: false,
             is_active: false,
         }
     }
@@ -143,16 +143,16 @@ impl GameEntity<(&mut Context, &mut Player)> for Replay {
                 self.keylist.push(inputs);
             }
             ReplayState::Playback(_) => {
-                let start = match state.settings.player1_controller_type {
+                let gamepad_pause = match state.settings.player1_controller_type {
                     ControllerType::Gamepad(index) => gamepad::is_button_active(ctx, index, Button::Start),
                     ControllerType::Keyboard => false,
                 };
+                let keyboard_pause = ctx.keyboard_context.is_key_pressed(ScanCode::Escape);
                 let pause = self.tick - self.resume_tick > 3
-                    && (ctx.keyboard_context.is_key_pressed(ScanCode::Escape) || (start && !self.gamepad_pause_held));
+                    && (keyboard_pause || gamepad_pause) && !self.is_pause_held;
 
-                // Replay ticks stop in the menu. Sample Start even during the four ticks after
-                // resume so a press used to close the menu can't reopen it.
-                self.gamepad_pause_held = start;
+                // Prevent the pause menu from reopening if the pause key is held down during resume
+                self.is_pause_held = keyboard_pause || gamepad_pause;
 
                 let next_input = if pause { 1 << 10 } else { *self.keylist.get(self.tick).unwrap_or(&0) };
 
@@ -241,13 +241,13 @@ mod tests {
             (player.controller.trigger_menu_pause(), replay.tick)
         };
 
-        // Start cannot pause during the first four playback ticks.
+        // `Start` cannot pause during the first four playback ticks.
         ctx.gamepad_context.set_button(11, Button::Start, true);
         for i in 1..=4 {
             assert_eq!(tick(&mut ctx), (false, i));
         }
 
-        // Start on the other pad must not interrupt playback.
+        // `Start` on the other pad must not interrupt playback.
         ctx.gamepad_context.set_button(11, Button::Start, false);
         ctx.gamepad_context.set_button(10, Button::Start, true);
         assert_eq!(tick(&mut ctx), (false, 5));
@@ -267,24 +267,24 @@ mod tests {
         ctx.gamepad_context.set_button(11, Button::Start, true);
         assert_eq!(tick(&mut ctx), (true, 11));
 
-        // Held Escape still pauses on the first eligible tick after resume.
+        // Held `Escape` should also not cause another pause.
         ctx.gamepad_context.set_button(11, Button::Start, false);
         ctx.keyboard_context.set_key(ScanCode::Escape, true);
         for i in 12..=15 {
             assert_eq!(tick(&mut ctx), (false, i));
         }
-        assert_eq!(tick(&mut ctx), (true, 15));
+        assert_eq!(tick(&mut ctx), (false, 16));
 
-        // If Start closes the menu opened by Escape, playback first sees it on resume.
+        // If `Start` closes the menu opened by Escape, playback first sees it on resume.
         // Holding it through the delay must not reopen the menu.
         ctx.keyboard_context.set_key(ScanCode::Escape, false);
         ctx.gamepad_context.set_button(11, Button::Start, true);
-        for i in 16..=20 {
+        for i in 17..=20 {
             assert_eq!(tick(&mut ctx), (false, i));
         }
 
-        // Escape can still pause while Start is held.
+        // `Escape` mustn't cause a pause while `Start` is held.
         ctx.keyboard_context.set_key(ScanCode::Escape, true);
-        assert_eq!(tick(&mut ctx), (true, 20));
+        assert_eq!(tick(&mut ctx), (false, 21));
     }
 }

@@ -599,7 +599,8 @@ mod tests {
         // Trim whitespace from string 'cause it will
         // potentially be different on Windows and Unix.
         let trimmed_string = s.trim();
-        assert_eq!(trimmed_string, "[package]");
+        // A line can be a comment or a block
+        assert!(trimmed_string.starts_with(|c| c == '#' || c == '['));
     }
 
     #[test]
