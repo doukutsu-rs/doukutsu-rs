@@ -8,7 +8,7 @@ tested on Linux x86_64, Fedora 45, with Firefox browser, npm ver 11.19.1, mamba 
 - mamba
 
 ## 1. get the files
-    git clone https://github.com/doukutsu-rs/doukutsu-rs
+    git clone https://github.com/Maneesh593/doukutsu-rs-wasm/tree/wasm-support
     git -C doukutsu-rs checkout 3a0f571449af1861bebfafabf01fe53c327aa98a
     cd doukutsu-rs
     
