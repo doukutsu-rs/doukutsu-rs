@@ -41,3 +41,5 @@ the finished site is in `web/dist/` (i also put that folder into gitignore so gi
     python3 -m http.server 8000 -d web/dist
 
 then open localhost:8000 in browser
+
+Make sure to deactivate the web env or it may interfere with native compiling
