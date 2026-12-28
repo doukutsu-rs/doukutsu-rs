@@ -23,7 +23,6 @@ impl NoDataScene {
 }
 
 #[cfg(target_os = "android")]
-#[cfg(not(target_os = "emscripten"))]
 static REL_URL: &str = "https://github.com/doukutsu-rs/doukutsu-rs#data-files";
 #[cfg(target_os = "emscripten")]
 static REL_URL: &str = "Reload the page to download the game data again.";

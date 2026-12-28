@@ -145,10 +145,7 @@ enum LinksMenuEntry {
 
 impl Default for LinksMenuEntry {
     fn default() -> Self {
-        #[cfg(not(target_os = "emscripten"))]
-        return LinksMenuEntry::Link(DISCORD_LINK);
-        #[cfg(target_os = "emscripten")]
-        return LinksMenuEntry::Back;
+        LinksMenuEntry::Link(DISCORD_LINK)
     }
 }
 
@@ -197,19 +194,12 @@ pub struct SettingsMenu {
     pub on_title: bool,
 }
 
-#[cfg(not(target_os = "emscripten"))]
 static DISCORD_LINK: &str = "https://discord.gg/fbRsNNB";
-#[cfg(not(target_os = "emscripten"))]
 static GITHUB_LINK: &str = "https://github.com/doukutsu-rs/doukutsu-rs";
-#[cfg(not(target_os = "emscripten"))]
 static DOCS_LINK: &str = "https://doukutsu-rs.gitbook.io/docs/";
-#[cfg(not(target_os = "emscripten"))]
 static TRIBUTE_LINK: &str = "https://www.cavestory.org/";
-#[cfg(not(target_os = "emscripten"))]
 static GENERAL_LINK: &str = "https://discord.gg/cavestory";
-#[cfg(not(target_os = "emscripten"))]
 static MODDING_LINK: &str = "https://discord.gg/xRsWpz6";
-#[cfg(not(target_os = "emscripten"))]
 static GETPLUS_LINK: &str = "https://www.nicalis.com/games/cavestory+";
 
 impl SettingsMenu {
@@ -502,8 +492,7 @@ impl SettingsMenu {
             MenuEntry::Active(state.loc.t("menus.options_menu.behavior").to_owned()),
         );
 
-        #[cfg(not(target_os = "emscripten"))]
-        {
+
         self.main
             .push_entry(MainMenuEntry::Links, MenuEntry::Active(state.loc.t("menus.options_menu.links").to_owned()));
 
@@ -520,7 +509,7 @@ impl SettingsMenu {
             MenuEntry::Active("Cave Story Modding Community".to_owned()),
         );
         self.links.push_entry(LinksMenuEntry::Link(GETPLUS_LINK), MenuEntry::Active("Get Cave Story+".to_owned()));
-        }
+
 
         #[allow(unused_mut)]
         let mut has_any_advanced_entries = false;
@@ -706,7 +695,7 @@ impl SettingsMenu {
         );
 
         self.behavior.push_entry(
-            BehaviorMenuEntry::HudShockOff, 
+            BehaviorMenuEntry::HudShockOff,
             MenuEntry::Toggle(
                 state.loc.t("menus.options_menu.behavior_menu.hud_shock_off").to_owned(),
                 state.settings.hud_shock_off,

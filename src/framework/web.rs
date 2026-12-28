@@ -50,3 +50,6 @@ pub fn import_data(slots: &[(String, bool)]) {
 pub fn exit() {
     eval("window.host && window.host.exit()");
 }
+pub fn open_url(url: &str) {
+    eval(&format!("window.open('{}', '_blank', 'noopener')", url));
+}
