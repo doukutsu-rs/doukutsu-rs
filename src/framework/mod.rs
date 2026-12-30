@@ -23,3 +23,5 @@ pub mod ui;
 pub mod util;
 pub mod vfs;
 pub mod viewport;
+#[cfg(target_os = "emscripten")]
+pub mod web;

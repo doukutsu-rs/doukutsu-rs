@@ -276,26 +276,30 @@ impl SettingsMenu {
             );
         }
 
-        self.graphics.push_entry(
-            GraphicsMenuEntry::AspectRatio,
-            MenuEntry::Options(
-                state.loc.t("menus.options_menu.graphics_menu.aspect_ratio.entry").to_owned(),
-                aspect_ratio_index(&state.settings.aspect_ratio),
-                aspect_ratio_option_labels(state),
-            ),
-        );
+        if cfg!(not(target_os = "emscripten")) {
+            self.graphics.push_entry(
+                GraphicsMenuEntry::AspectRatio,
+                MenuEntry::Options(
+                    state.loc.t("menus.options_menu.graphics_menu.aspect_ratio.entry").to_owned(),
+                    aspect_ratio_index(&state.settings.aspect_ratio),
+                    aspect_ratio_option_labels(state),
+                ),
+            );
+        }
 
-        self.graphics.push_entry(
-            GraphicsMenuEntry::ScalingMode,
-            MenuEntry::Options(
-                state.loc.t("menus.options_menu.graphics_menu.scaling_mode.entry").to_owned(),
-                state.settings.scaling_mode as usize,
-                vec![
-                    state.loc.t("menus.options_menu.graphics_menu.scaling_mode.integer").to_owned(),
-                    state.loc.t("menus.options_menu.graphics_menu.scaling_mode.scaled").to_owned(),
-                ],
-            ),
-        );
+        if cfg!(not(target_os = "emscripten")) {
+            self.graphics.push_entry(
+                GraphicsMenuEntry::ScalingMode,
+                MenuEntry::Options(
+                    state.loc.t("menus.options_menu.graphics_menu.scaling_mode.entry").to_owned(),
+                    state.settings.scaling_mode as usize,
+                    vec![
+                        state.loc.t("menus.options_menu.graphics_menu.scaling_mode.integer").to_owned(),
+                        state.loc.t("menus.options_menu.graphics_menu.scaling_mode.scaled").to_owned(),
+                    ],
+                ),
+            );
+        }
 
         if ctx.flags.supports_insets() {
             self.graphics.push_entry(
@@ -488,6 +492,7 @@ impl SettingsMenu {
             MenuEntry::Active(state.loc.t("menus.options_menu.behavior").to_owned()),
         );
 
+
         self.main
             .push_entry(MainMenuEntry::Links, MenuEntry::Active(state.loc.t("menus.options_menu.links").to_owned()));
 
@@ -504,6 +509,7 @@ impl SettingsMenu {
             MenuEntry::Active("Cave Story Modding Community".to_owned()),
         );
         self.links.push_entry(LinksMenuEntry::Link(GETPLUS_LINK), MenuEntry::Active("Get Cave Story+".to_owned()));
+
 
         #[allow(unused_mut)]
         let mut has_any_advanced_entries = false;
@@ -689,7 +695,7 @@ impl SettingsMenu {
         );
 
         self.behavior.push_entry(
-            BehaviorMenuEntry::HudShockOff, 
+            BehaviorMenuEntry::HudShockOff,
             MenuEntry::Toggle(
                 state.loc.t("menus.options_menu.behavior_menu.hud_shock_off").to_owned(),
                 state.settings.hud_shock_off,

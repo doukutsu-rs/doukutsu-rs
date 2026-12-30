@@ -22,6 +22,21 @@ impl FilesystemContainer {
         Self { user_path: PathBuf::new(), game_path: PathBuf::new(), is_portable: false }
     }
 
+    /// WEb Port: downloading game data into /data and restoring saves into /user
+    #[cfg(target_os = "emscripten")]
+    pub fn mount_fs(&mut self, context: &mut Context) -> GameResult {
+        self.game_path = PathBuf::from("/data");
+        self.user_path = PathBuf::from("/user");
+        let _ = std::fs::create_dir_all(&self.user_path);
+
+        mount_vfs(context, Box::new(PhysicalFS::new(&self.game_path, true)));
+        mount_user_vfs(context, Box::new(PhysicalFS::new(&self.user_path, false)));
+        mount_vfs(context, Box::new(BuiltinFS::new()));
+
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
     pub fn mount_fs(&mut self, context: &mut Context) -> GameResult {
         #[cfg(not(any(target_os = "android", target_os = "horizon")))]
         let resource_dir = if let Ok(data_dir) = std::env::var("CAVESTORY_DATA_DIR") {
@@ -194,6 +209,12 @@ impl FilesystemContainer {
         #[cfg(target_os = "horizon")]
         return Ok(()); // can't open directories on switch
 
+        #[cfg(target_os = "emscripten")]
+        return {
+            let _ = path;
+            Ok(())
+        };
+
         #[cfg(target_os = "android")]
         unsafe {
             use jni::objects::{JObject, JValue};
@@ -211,7 +232,7 @@ impl FilesystemContainer {
             return Ok(());
         }
 
-        #[cfg(not(any(target_os = "android", target_os = "horizon")))]
+        #[cfg(not(any(target_os = "android", target_os = "horizon", target_os = "emscripten")))]
         open::that(path).map_err(|e| {
             use crate::framework::error::GameError;
             GameError::FilesystemError(format!("Failed to open directory: {}", e))

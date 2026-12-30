@@ -30,6 +30,28 @@ fn main() {
         println!("cargo:rustc-link-arg=CoreHaptics");
     }
 
+    if target.contains("emscripten") {
+        for flag in [
+            "-sUSE_SDL=2",
+            "-sMIN_WEBGL_VERSION=2",
+            "-sMAX_WEBGL_VERSION=2",
+            "-sFULL_ES3=1",
+            "-sGL_ENABLE_GET_PROC_ADDRESS=1",
+            "-sALLOW_MEMORY_GROWTH=1",
+            "-sINITIAL_MEMORY=134217728",
+            "-sSTACK_SIZE=4194304",
+            "-sFORCE_FILESYSTEM=1",
+            "-sINVOKE_RUN=0",
+            "-sEXIT_RUNTIME=0",
+            "-sEXPORTED_RUNTIME_METHODS=FS,callMain",
+            "-sEXPORTED_FUNCTIONS=_main,_host_reset,_host_fullscreen",
+            "-sENVIRONMENT=web",
+            "-O3",
+        ] {
+            println!("cargo:rustc-link-arg={}", flag);
+        }
+    }
+
     if target.contains("android") {
         println!("cargo:rustc-link-lib=dylib=GLESv2");
         println!("cargo:rustc-link-lib=dylib=EGL");

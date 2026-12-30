@@ -497,6 +497,7 @@ impl SharedGameState {
         self.constants.rebuild_path_list(self.mod_path.clone(), self.season, &self.settings);
         if !self.constants.is_demo {
             //TODO find a more elegant way to handle this
+            // ya know what they say, a temporary placeholder is more permanent than a... actually I don't know the rest of the phrase
             self.constants.special_treatment_for_csplus_mods(self.mod_path.as_ref());
         }
         self.constants.load_csplus_tables(ctx)?;
@@ -746,6 +747,17 @@ impl SharedGameState {
         let aspect = AspectRatio::parse(&self.settings.aspect_ratio).resolve(self.constants.data_type);
         ctx.viewport.aspect = aspect;
         ctx.viewport.scaling_mode = self.settings.scaling_mode;
+        #[cfg(target_os = "emscripten")]
+        {
+            use crate::framework::viewport::ResolvedAspect;
+
+            let (ww, wh) = ctx.viewport.window_size;
+            ctx.viewport.aspect = if ww * 3 >= wh * 4 {
+                ResolvedAspect::Unrestricted
+            } else {
+                ResolvedAspect::Locked { w: 4, h: 3 }
+            };
+        }
         ctx.viewport.inset_mode = self.settings.inset_mode;
         ctx.viewport.base_height_step = 240;
         ctx.viewport.texture_scale = self.constants.texture_scale();

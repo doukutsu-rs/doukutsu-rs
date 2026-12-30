@@ -154,6 +154,17 @@ impl Game {
     }
 
     pub(crate) fn update(&mut self, ctx: &mut Context) -> GameResult {
+        #[cfg(target_os = "emscripten")]
+        if crate::framework::web::take_reset() {
+            let state = self.state.get_mut();
+            state.stop_noise();
+            state.sound_manager.play_song(0, &state.constants, &state.settings, ctx, false)?;
+            state.textscript_vm.flags.set_cutscene_skip(false);
+            state.reset();
+            state.mod_path = None;
+            state.next_scene = Some(Box::new(LoadingScene::new()));
+        }
+
         let headless = ctx.headless;
         if let Some(audio) = ctx.audio.as_mut().filter(|_| !headless) {
             self.state.get_mut().sound_manager.attach_audio(audio);
@@ -248,6 +259,13 @@ impl Game {
     pub(crate) fn draw(&mut self, ctx: &mut Context) -> GameResult {
         let vsync_mode = self.state.get_mut().settings.vsync_mode;
 
+        // Requestanimationframe paces the web build so never sleep there.
+        #[cfg(target_os = "emscripten")]
+        let vsync_mode = {
+            let _ = vsync_mode;
+            VSyncMode::VSync
+        };
+
         match vsync_mode {
             VSyncMode::Uncapped => {
                 graphics::set_swap_mode(ctx, SwapMode::Immediate)?;
@@ -282,10 +300,10 @@ impl Game {
 
                         // Snap to a nearby integer multiple, eg. 239.97 Hz on a 60 Hz tick should pick 4, not 3.
                         let ratio = mon_hz / tick_hz;
-                        let snapped = if (ratio.round() - ratio).abs() < 0.1 { 
-                            ratio.round() 
+                        let snapped = if (ratio.round() - ratio).abs() < 0.1 {
+                            ratio.round()
                         } else {
-                            ratio.floor() 
+                            ratio.floor()
                         };
                         (snapped as u32).max(1)
                     }
@@ -474,6 +492,17 @@ fn get_logs_dir() -> GameResult<PathBuf> {
 }
 
 fn init_logger(options: &LaunchOptions) -> GameResult {
+    #[cfg(target_os = "emscripten")]
+    {
+        fern::Dispatch::new()
+            .level(options.log_level)
+            .format(|out, message, record| out.finish(format_args!("{} {}", record.level(), message)))
+            .chain(std::io::stdout())
+            .apply()?;
+        return Ok(());
+    }
+
+    #[allow(unreachable_code)]
     let logs_dir = get_logs_dir()?;
     let _ = std::fs::create_dir_all(&logs_dir);
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cave Story (doukutsu-rs)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #ddd; font: 14px system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  #view { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #000; }
+  #canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; outline: none; image-rendering: pixelated; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 16px; }
+  #overlay[hidden] { display: none; }
+  button { font: inherit; padding: 4px 12px; background: #222; color: #eee; border: 1px solid #555; border-radius: 3px; cursor: pointer; }
+  button:hover { background: #333; }
+  #play { font-size: 18px; padding: 8px 32px; }
+  dialog { background: #181818; color: #eee; border: 1px solid #555; max-width: 320px; }
+  dialog::backdrop { background: rgba(0,0,0,.7); }
+</style>
+</head>
+<body>
+<div id="view">
+  <canvas id="canvas" tabindex="0"></canvas>
+  <div id="overlay">
+    <div id="status">Loading</div>
+    <button id="play" hidden>Play</button>
+  </div>
+</div>
+<dialog id="import-dialog">
+  <p>Choose a slot and a save file (the game will restart after loading it)</p>
+  <p><label for="slot">Load into </label><select id="slot"></select></p>
+  <p id="import-error" role="alert"></p>
+  <input id="picker" type="file" accept=".dat" hidden>
+  <button id="browse">Choose file using filepicker</button>
+  <button id="cancel">Cancel</button>
+</dialog>
+<script src="files.js"></script>
+<script src="loader.js"></script>
+</body>
+</html>

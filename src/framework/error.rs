@@ -127,6 +127,7 @@ impl From<strum::ParseError> for GameError {
     }
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl From<cpal::DefaultStreamConfigError> for GameError {
     fn from(s: cpal::DefaultStreamConfigError) -> GameError {
         let errstr = format!("Default stream config error: {}", s);
@@ -134,6 +135,7 @@ impl From<cpal::DefaultStreamConfigError> for GameError {
     }
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl From<cpal::PlayStreamError> for GameError {
     fn from(s: cpal::PlayStreamError) -> GameError {
         let errstr = format!("Play stream error: {}", s);
@@ -141,6 +143,7 @@ impl From<cpal::PlayStreamError> for GameError {
     }
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl From<cpal::BuildStreamError> for GameError {
     fn from(s: cpal::BuildStreamError) -> GameError {
         let errstr = format!("Build stream error: {}", s);
