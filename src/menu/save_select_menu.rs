@@ -327,8 +327,6 @@ impl SaveSelectMenu {
                         SaveMenuEntry::Load(slot) => {
                             state.sound_manager.play_sfx(17); // Player Death sfx
                             filesystem::user_delete(ctx, state.get_save_filename(slot + 1).unwrap_or(String::new()))?;
-                            #[cfg(target_os = "emscripten")]
-                            crate::framework::web::flush();
                         }
                         _ => (),
                     }

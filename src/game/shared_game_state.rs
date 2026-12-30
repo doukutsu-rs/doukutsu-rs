@@ -691,8 +691,6 @@ impl SharedGameState {
             if let Ok(data) = filesystem::open_options(ctx, save_path, OpenOptions::new().write(true).create(true)) {
                 let profile = GameProfile::dump(self, game_scene, target_player);
                 profile.write_save(data)?;
-                #[cfg(target_os = "emscripten")]
-                crate::framework::web::flush();
             } else {
                 log::warn!("Cannot open save file.");
             }
@@ -749,10 +747,16 @@ impl SharedGameState {
         let aspect = AspectRatio::parse(&self.settings.aspect_ratio).resolve(self.constants.data_type);
         ctx.viewport.aspect = aspect;
         ctx.viewport.scaling_mode = self.settings.scaling_mode;
-        // The web build always fills its 1280x720 canvas at an exact 3x scale.
         #[cfg(target_os = "emscripten")]
         {
-            ctx.viewport.aspect = crate::framework::viewport::ResolvedAspect::Locked { w: 16, h: 9 };
+            use crate::framework::viewport::ResolvedAspect;
+
+            let (ww, wh) = ctx.viewport.window_size;
+            ctx.viewport.aspect = if ww * 3 >= wh * 4 {
+                ResolvedAspect::Unrestricted
+            } else {
+                ResolvedAspect::Locked { w: 4, h: 3 }
+            };
         }
         ctx.viewport.inset_mode = self.settings.inset_mode;
         ctx.viewport.base_height_step = 240;

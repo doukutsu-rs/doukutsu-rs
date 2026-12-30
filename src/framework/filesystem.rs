@@ -28,6 +28,42 @@ pub enum File {
 
 unsafe impl Send for File {}
 
+fn persist_user_data() {
+    #[cfg(target_os = "emscripten")]
+    crate::framework::web::flush();
+}
+
+#[derive(Debug)]
+struct PersistOnDrop(Box<dyn vfs::VFile>);
+
+impl io::Read for PersistOnDrop {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl io::Write for PersistOnDrop {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.0.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl io::Seek for PersistOnDrop {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.0.seek(pos)
+    }
+}
+
+impl Drop for PersistOnDrop {
+    fn drop(&mut self) {
+        persist_user_data();
+    }
+}
+
 impl fmt::Debug for File {
     // Make this more useful?
     // But we can't seem to get a filename out of a file,
@@ -97,33 +133,45 @@ impl Filesystem {
     /// Note that even if you open a file read-write, it can only
     /// write to files in the "user" directory.
     pub(crate) fn open_options<P: AsRef<path::Path>>(&self, path: P, options: OpenOptions) -> GameResult<File> {
-        self.user_vfs.open_options(path.as_ref(), options).map(|f| File::VfsFile(f)).map_err(|e| {
+        let file = self.user_vfs.open_options(path.as_ref(), options).map_err(|e| {
             GameError::ResourceLoadError(format!("Tried to open {:?} but got error: {:?}", path.as_ref(), e))
-        })
+        })?;
+
+        if options.write || options.create || options.append || options.truncate {
+            Ok(File::VfsFile(Box::new(PersistOnDrop(file))))
+        } else {
+            Ok(File::VfsFile(file))
+        }
     }
 
     /// Creates a new file in the user directory and opens it
     /// to be written to, truncating it if it already exists.
     pub(crate) fn user_create<P: AsRef<path::Path>>(&self, path: P) -> GameResult<File> {
-        self.user_vfs.create(path.as_ref()).map(|f| File::VfsFile(f))
+        self.user_vfs.create(path.as_ref()).map(|f| File::VfsFile(Box::new(PersistOnDrop(f))))
     }
 
     /// Create an empty directory in the user dir
     /// with the given name.  Any parents to that directory
     /// that do not exist will be created.
     pub(crate) fn user_create_dir<P: AsRef<path::Path>>(&self, path: P) -> GameResult<()> {
-        self.user_vfs.mkdir(path.as_ref())
+        let result = self.user_vfs.mkdir(path.as_ref());
+        persist_user_data();
+        result
     }
 
     /// Deletes the specified file in the user dir.
     pub(crate) fn user_delete<P: AsRef<path::Path>>(&self, path: P) -> GameResult<()> {
-        self.user_vfs.rm(path.as_ref())
+        let result = self.user_vfs.rm(path.as_ref());
+        persist_user_data();
+        result
     }
 
     /// Deletes the specified directory in the user dir,
     /// and all its contents!
     pub(crate) fn user_delete_dir<P: AsRef<path::Path>>(&self, path: P) -> GameResult<()> {
-        self.user_vfs.rmrf(path.as_ref())
+        let result = self.user_vfs.rmrf(path.as_ref());
+        persist_user_data();
+        result
     }
 
     /// Check whether a file or directory in the user directory exists.

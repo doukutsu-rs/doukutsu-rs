@@ -1,6 +1,6 @@
 //! a bridge for emscripten
 use std::ffi::{c_char, c_int, c_void, CString};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI8, Ordering};
 
 static RESET: AtomicBool = AtomicBool::new(false);
 
@@ -12,6 +12,20 @@ pub extern "C" fn host_reset() {
 
 pub fn take_reset() -> bool {
     RESET.swap(false, Ordering::SeqCst)
+}
+
+static FULLSCREEN: AtomicI8 = AtomicI8::new(-1);
+
+#[no_mangle]
+pub extern "C" fn host_fullscreen(on: c_int) {
+    FULLSCREEN.store((on != 0) as i8, Ordering::SeqCst);
+}
+
+pub fn take_fullscreen() -> Option<bool> {
+    match FULLSCREEN.swap(-1, Ordering::SeqCst) {
+        -1 => None,
+        on => Some(on != 0),
+    }
 }
 
 extern "C" {
@@ -45,6 +59,10 @@ pub fn import_data(slots: &[(String, bool)]) {
     let list: Vec<String> =
         slots.iter().map(|(name, used)| format!("['{}',{}]", name.trim_start_matches('/'), used)).collect();
     eval(&format!("window.host && window.host.importData([{}])", list.join(",")));
+}
+
+pub fn set_fullscreen(on: bool) {
+    eval(&format!("window.host && window.host.setFullscreen({})", on));
 }
 
 pub fn exit() {

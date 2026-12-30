@@ -1,22 +1,9 @@
+
 'use strict';
 (() => {
-  // set by build-web.sh: null = fetch from GitHub, otherwise the list of your own assets
-  const LOCAL_ASSETS = null;
-
-  let files, bases, BUCKET;
-  if (LOCAL_ASSETS) {
-    files = LOCAL_ASSETS.files;
-    bases = [new URL('game-data/', document.baseURI).href];
-    BUCKET = `cavestory-data-local-${LOCAL_ASSETS.version}`;
-  } else {
-    const { commit } = window.MANIFEST;
-    files = window.MANIFEST.files;
-    bases = [
-      `https://cdn.jsdelivr.net/gh/doukutsu-rs/game-data@${commit}/`, //jsdelivr URL for the assets repo
-      `https://raw.githubusercontent.com/doukutsu-rs/game-data/${commit}/`, // Fallback if jsdelivr doesn't work
-    ];
-    BUCKET = `cavestory-data-${commit.slice(0, 12)}`;
-  }
+  const { version, files } = window.MANIFEST;
+  const BASE = new URL('game-data/', location.href).href;
+  const BUCKET = `cavestory-data-${version.slice(0, 12)}`;
   const SCOPE = 'cavestory-web:';
   const PATTERN = /^(Mod\d+_)?Profile\d*\.dat$/i;
 
@@ -24,23 +11,13 @@
   const canvas = $('canvas');
   const notify = (text) => { $('status').textContent = text; $('overlay').hidden = !text; };
 
-  // 720p
-  function resize() {
-    const view = $('view');
-    const k = Math.min(view.clientWidth / 1280, view.clientHeight / 720);
-    $('stage').style.transform = `scale(${k}) translate(-50%, -50%)`;
-  }
-  new ResizeObserver(resize).observe($('view'));
-
-  // game data fetching
   let cache = null;
-  let failures = 0;
 
   async function fetchBytes(url, size) {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 20000);
     try {
-      const res = await fetch(url, { signal: abort.signal, cache: LOCAL_ASSETS ? 'no-cache' : 'default' });
+      const res = await fetch(url, { signal: abort.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = new Uint8Array(await res.arrayBuffer());
       if (data.length !== size) throw new Error(`got ${data.length} bytes, expected ${size}`);
@@ -52,8 +29,7 @@
 
   async function loadAsset(path, size) {
     const encoded = path.split('/').map(encodeURIComponent).join('/');
-    const [primary, mirror] = bases; // if you use your own assets, you cant download them from a mirror
-    const key = primary + encoded;
+    const key = BASE + encoded;
     try {
       const hit = cache && await cache.match(key);
       if (hit) {
@@ -62,22 +38,14 @@
       }
     } catch (e) { console.warn('cache read failed', e); }
 
-    // try the primary source first, if it keeps failing try the fallback first
-    const sources = !mirror ? [primary] : failures < 4 ? [primary, mirror] : [mirror, primary];
-    let data, lastError;
-    for (const base of sources) {
-      try {
-        data = await fetchBytes(base + encoded, size);
-        if (base === primary) failures = 0;
-        break;
-      } catch (e) {
-        lastError = e;
-        if (base === primary) failures++;
-      }
+    let data;
+    try {
+      data = await fetchBytes(key, size);
+    } catch (e) {
+      throw new Error(`${path}: ${e.message}`);
     }
-    if (!data) throw new Error(`${path}: ${lastError.message}`);
 
-    // caching. If a QuotaExceededError happens, the game will keep going
+    // caching. a full disk (QuotaExceededError) must not stop the game, which fixes the game from not loading on certain devices
     try {
       if (cache) await cache.put(key, new Response(data.slice()));
     } catch (e) {
@@ -109,8 +77,7 @@
     return out;
   }
 
-  // save storage
-  // records are { data: Uint8Array | null (deleted), time: ms }.
+  // Records are { data: Uint8Array | null (deleted), time: ms }.
   const encode = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
   const decode = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const isValid = (d) => d && d.length >= 0x600 && String.fromCharCode(...d.subarray(0, 4)) === 'Do04';
@@ -168,7 +135,6 @@
     return out;
   }
 
-  // Profile*.dat left on this origin by something else (usually a manual import).
   async function scanExternal() {
     const out = new Map();
     const add = (path, data) => {
@@ -182,9 +148,9 @@
         try {
           add(key, value.startsWith('Do04') ? Uint8Array.from(value, (c) => c.charCodeAt(0))
             : value.startsWith('[') ? Uint8Array.from(JSON.parse(value)) : decode(value));
-        } catch (e) { /* not a format that can be understood */ }
+        } catch (e) {}
       }
-    } catch (e) { /* no localstorage */ }
+    } catch (e) {}
     try {
       for (const { name } of await indexedDB.databases()) {
         if (name === 'cavestory-web') continue;
@@ -215,8 +181,8 @@
   }
 
   let ready = false;
-  let locked = false; // set to true when the user uploads a save, so the game cant overwrite it
-  const digests = new Map(); // name ------> digest of what was last persisted
+  let locked = false; // set while an upload replaces the save, so the running game can't overwrite it
+  const digests = new Map(); // name = digest of what was last persisted
 
   function readMemory() {
     const out = new Map();
@@ -253,11 +219,10 @@
     }
   }
 
-  // export/import
   async function exportData(name) {
     flush();
     const data = readMemory().get(name)?.data ?? (await readStore()).get(name)?.data;
-    if (!data) { alert('This slot has no save yet, save at a checkpoint area first.'); return refocus(); }
+    if (!data) { alert('This slot has no save yet. Save at a save disk first.'); return refocus(); }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' }));
     a.download = name;
@@ -271,12 +236,11 @@
   canvas.addEventListener('keyup', (e) => pressed.delete(e.code));
 
   function openImport(slots) {
-    // The dialog takes focus, so release pressed keys or the game would keep seeing them pressed.
     for (const e of pressed.values()) canvas.dispatchEvent(new KeyboardEvent('keyup', e));
     pressed.clear();
     $('import-error').textContent = '';
     $('slot').replaceChildren(...slots.map(([name, used], i) =>
-      new Option(`Slot ${i + 1} (${used ? 'in use, will be replaced if you select this option' : 'empty'})`, name)));
+      new Option(`Slot ${i + 1} (${used ? 'in use, will be replaced' : 'empty'})`, name)));
     const free = slots.findIndex(([, used]) => !used);
     $('slot').selectedIndex = Math.max(free, 0);
     if (!$('import-dialog').open) $('import-dialog').showModal();
@@ -285,7 +249,7 @@
 
   async function importFile(file, name) {
     const data = new Uint8Array(await file.arrayBuffer());
-    if (!isValid(data)) { $('import-error').textContent = `${file.name} is not a valid Cave Story save file.`; return; }
+    if (!isValid(data)) { $('import-error').textContent = `${file.name} is not a Cave Story save file.`; return; }
     flush();
     locked = true;
     Module.FS.writeFile(`/user/${name}`, data);
@@ -309,18 +273,36 @@
   $('import-dialog').addEventListener('close', refocus);
   $('picker').onchange = async () => { const file = $('picker').files[0]; $('picker').value = ''; if (file) await importFile(file, $('slot').value); };
   canvas.addEventListener('pointerdown', refocus);
-  // handle lost game focus
   addEventListener('keydown', () => { if (ready && document.activeElement === document.body) refocus(); });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  document.addEventListener('fullscreenchange', (e) => {
+    e.stopImmediatePropagation();
+    const on = !!document.fullscreenElement;
+    if (on) navigator.keyboard?.lock?.(['Escape']).catch(() => {});
+    else navigator.keyboard?.unlock?.();
+    if (ready) Module._host_fullscreen(on);
+    refocus();
+  }, true);
+
+  async function setFullscreen(on) {
+    if (on === !!document.fullscreenElement) return;
+    try {
+      await (on ? document.documentElement.requestFullscreen() : document.exitFullscreen());
+    } catch (e) {
+      console.warn('fullscreen refused:', e.message);
+      if (ready) Module._host_fullscreen(!!document.fullscreenElement);
+    }
+  }
+
   window.host = {
+    setFullscreen,
     flush: () => setTimeout(flush, 0),
     exportData,
     importData: openImport,
-    exit: () => notify('The game has closed, reload the page to play again'),
+    exit: () => notify('The game has closed. Reload the page to play again.'),
   };
 
-  // starting the game
   function loadRuntime() {
     return new Promise((ok, fail) => {
       window.Module = {
@@ -328,7 +310,7 @@
         print: (t) => console.log(t),
         printErr: (t) => console.warn(t),
         onRuntimeInitialized: ok,
-        onAbort: (why) => { notify('The game crashed, reload the page to restart (' + why + ')'); fail(new Error(why)); },
+        onAbort: (why) => { notify('The game crashed. Reload the page to restart. (' + why + ')'); fail(new Error(why)); },
       };
       const script = document.createElement('script');
       script.src = 'doukutsu-rs.js';

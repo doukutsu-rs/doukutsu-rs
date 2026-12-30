@@ -157,6 +157,8 @@ impl WindowOrCanvas {
 struct SDL2EventLoop {
     event_pump: EventPump,
     refs: Rc<RefCell<SDL2Context>>,
+    #[cfg(target_os = "emscripten")]
+    page_fullscreen: bool,
 }
 
 pub(crate) struct SDL2Context {
@@ -178,17 +180,15 @@ impl SDL2EventLoop {
         let mut controller_mappings = filesystem::open(ctx, "/builtin/gamecontrollerdb.txt")?;
         game_controller.load_mappings_from_read(&mut controller_mappings).unwrap();
 
-        // scale the canvas with CSS because 720p is tiny on HiDPI monitors
         #[cfg(target_os = "emscripten")]
-        let (win_w, win_h): (u32, u32) = (1280, 720);
+        let (win_w, win_h): (u32, u32) = (1, 1);
         #[cfg(not(target_os = "emscripten"))]
         let (win_w, win_h): (u32, u32) = (ctx.window.size_hint.0 as _, ctx.window.size_hint.1 as _);
 
         let mut win_builder = video.window("Cave Story (doukutsu-rs)", win_w, win_h);
         win_builder.position_centered();
-        #[cfg(not(target_os = "emscripten"))]
         win_builder.allow_highdpi();
-        #[cfg(not(any(target_os = "android", target_os = "emscripten")))]
+        #[cfg(not(target_os = "android"))]
         win_builder.resizable();
 
         if cfg!(not(target_os = "emscripten")) && ctx.window.mode.is_fullscreen() {
@@ -255,6 +255,8 @@ impl SDL2EventLoop {
 
         let event_loop = SDL2EventLoop {
             event_pump,
+            #[cfg(target_os = "emscripten")]
+            page_fullscreen: false,
             refs: Rc::new(RefCell::new(SDL2Context {
                 video,
                 window: WindowOrCanvas::Win(window),
@@ -336,11 +338,22 @@ impl SDL2EventLoop {
         let _ = enabled;
     }
 
-    fn fullscreen_update(&self, ctx: &mut Context, game: &mut Game) {
-        if cfg!(target_os = "emscripten") {
-            return;
-        }
+    #[cfg(target_os = "emscripten")]
+    fn fullscreen_update(&mut self, ctx: &mut Context, game: &mut Game) {
+        use crate::framework::web;
 
+        if let Some(on) = web::take_fullscreen() {
+            self.page_fullscreen = on;
+            ctx.window.mode = if on { WindowMode::Fullscreen } else { WindowMode::Windowed };
+            let _ = game.on_fullscreen_state_changed(ctx, ctx.window.mode);
+        } else if ctx.window.mode.is_fullscreen() != self.page_fullscreen {
+            self.page_fullscreen = ctx.window.mode.is_fullscreen();
+            web::set_fullscreen(self.page_fullscreen);
+        }
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    fn fullscreen_update(&self, ctx: &mut Context, game: &mut Game) {
         let mut refs = self.refs.borrow_mut();
         let window = refs.window.window_mut();
         let requested_fullscreen_type = ctx.window.mode.get_sdl2_fullscreen_type();
@@ -787,7 +800,7 @@ impl BackendEventLoop for SDL2EventLoop {
         const IS_CONSOLE: bool = cfg!(any(target_os = "horizon"));
 
         // SDL has no API for this so we need to guess :)
-        ctx.flags.set_supports_windowed_fullscreen(!IS_MOBILE && !IS_CONSOLE && cfg!(not(target_os = "emscripten")));
+        ctx.flags.set_supports_windowed_fullscreen(!IS_MOBILE && !IS_CONSOLE);
         // TODO: detect platforms without a touch screen (e.g. Android TV).
         // Maybe call `SDL_GetNumTouchDevices` directly from `sdl2_sys`?
         ctx.flags.set_has_touch_screen(IS_MOBILE);

@@ -33,7 +33,7 @@ install Binaryen 123 with npm and use conda for the missing webassembly tools
     export EM_BINARYEN_ROOT="$PWD/binaryen"
 
 ## 3. build and package
-    sh build-web.sh
+    sh build-web.sh path/to/game-data
 
 the finished site is in `web/dist/` (i also put that folder into gitignore so git ignores it)
 
